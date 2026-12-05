@@ -292,3 +292,139 @@ XMC 页面生成配置后**不会自动同步到 Worker**。每次改动都要�
 4. 免费额度足够个人使用：每日 10 万次 Worker 请求、KV 读取 10 万次。
 5. 改 `subscription.js` 后重新 `wrangler deploy` 即可，KV 数据不受影响。
 6. 不同 key 互不影响，可以给手机、电脑分别建一条订阅。
+
+---
+
+## 九、换电脑 / 换设备后如何接续
+
+Worker 和 KV 都部署在 **Cloudflare 云端**，和本地电脑无关。换电脑**不需要迁移任何数据**，
+只要让新电脑登录同一个 Cloudflare 账号、拿到同一份代码即可。
+
+### 1. 新电脑装 wrangler 并登录同一个账号
+
+CMD：
+
+```bat
+cd /d D:\project\Demo\clash\workers
+npm i -g wrangler
+wrangler login
+```
+
+PowerShell：
+
+```powershell
+Set-Location D:\project\Demo\clash\workers
+npm i -g wrangler
+wrangler login
+```
+
+bash / macOS / Linux：
+
+```bash
+cd /path/to/clash/workers
+npm i -g wrangler
+wrangler login
+```
+
+`wrangler login` 会打开浏览器让你授权，**务必选原来那个 Cloudflare 账号**。
+可用 `wrangler whoami` 确认当前登录的是哪个账号。
+
+### 2. 拉取代码并核对 KV ID
+
+从 GitHub 仓库拉取 `workers/` 目录后，打开 `wrangler.toml`。如果里面的 KV `id` 还是
+占位符，用下面命令列出云端已有的 namespace，把对应 ID 填回去：
+
+```bash
+wrangler kv namespace list
+```
+
+> 这一步很关键：填错 ID 等于指向一个空 KV，客户端会读到 404。
+> 只要 ID 和原来一致，之前 POST 进去的配置就都还在。
+
+### 3. 确认已经连上云端（不用重新部署）
+
+```bash
+wrangler deployments list              # 能看到已有的 xiaomao-clash-sub 部署
+wrangler kv key list --binding CONFIGS # 能看到 mytemplate 等 key
+```
+
+上面两条能列出东西，说明新电脑已经接管了原来的 Worker。**代码没改就不需要重新
+`wrangler deploy`**，KV 里的配置自动可见。
+
+### 4. 关于 ADMIN_TOKEN
+
+secret 存在云端 Worker 上，不跟本地走，所以换电脑**不用重新设置**。
+`wrangler secret list` 能看到名字但看不到值；如果忘了原值，只能重设：
+
+```bash
+wrangler secret put ADMIN_TOKEN
+```
+
+重设后要用新值发起 POST / DELETE。
+
+### 5. 客户端不用动
+
+订阅地址 `https://xiaomao-clash-sub.<你的账号>.workers.dev/mytemplate` 不变。
+以后只需要在新电脑重新生成 `config.json` 并 POST，客户端点「同步」即可。
+
+---
+
+## 十、删除与清理
+
+按需选择，三种删除的作用范围完全不同：
+
+### 1. 删除 KV 里的一条配置（最常用）
+
+先列出所有 key，再删掉不要的：
+
+```bash
+wrangler kv key list --binding CONFIGS
+wrangler kv key delete mytemplate --binding CONFIGS
+```
+
+也可以用管理接口删除（设置了 ADMIN_TOKEN 时要带 `X-Admin-Token` 头）。CMD：
+
+```bat
+curl.exe -X DELETE "https://xiaomao-clash-sub.<你的账号>.workers.dev/admin/mytemplate" -H "X-Admin-Token: xmc-admin-2026"
+```
+
+PowerShell：
+
+```powershell
+Invoke-RestMethod -Method Delete `
+  -Uri "https://xiaomao-clash-sub.<你的账号>.workers.dev/admin/mytemplate" `
+  -Headers @{ "X-Admin-Token" = "xmc-admin-2026" }
+```
+
+bash：
+
+```bash
+curl -X DELETE "https://xiaomao-clash-sub.<你的账号>.workers.dev/admin/mytemplate" \
+  -H "X-Admin-Token: xmc-admin-2026"
+```
+
+没有设置 token 时去掉 `X-Admin-Token` 头即可。删掉后客户端访问 `/mytemplate` 会 404，订阅失效。
+
+### 2. 删除整个 Worker（订阅地址失效）
+
+在 `workers/` 目录执行：
+
+```bash
+wrangler delete
+```
+
+执行后订阅地址立刻失效。注意这**不会删除 KV**，配置数据还在；
+以后想恢复，重新 `wrangler deploy`，并在 `wrangler.toml` 里填回原 KV ID 即可。
+
+### 3. 删除 KV namespace（清空所有配置，不可逆）
+
+```bash
+wrangler kv namespace list
+wrangler kv namespace delete <上一步查到的 namespace ID>
+```
+
+⚠️ 这条命令会删掉该 namespace 下的**全部配置**，无法恢复。一般不需要用到。
+
+### 4. 只删本地文件
+
+直接删除本地的 `workers/` 文件夹即可，不影响云端任何东西。
