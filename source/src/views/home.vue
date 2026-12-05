@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.3</span>
+          <span class="hero-badge">XMC@4.4</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -1019,6 +1019,7 @@
                     />
                     <el-switch
                       v-model="nodeFilter.regex"
+                      class="script-regex-switch"
                       size="small"
                       active-text="正则"
                       inactive-text="关键词"
@@ -1292,17 +1293,16 @@
               ① Clash 客户端订阅机场后，取配置目录里的 <code>.yaml</code> 文件；<br />
               ② 或在订阅链接后拼接 <code>&flag=clash</code> 访问下载，手动补 <code>.yaml</code> 后缀。
             </div>
-            <el-input
-              class="tutorial-link"
-              placeholder="粘贴机场订阅链接，直接下载 Clash 配置"
-              v-model="airportsLink"
-            >
-              <template #append>
-                <el-button type="primary" @click="downloadAirportsLink">
-                  下载配置
-                </el-button>
-              </template>
-            </el-input>
+            <div class="tutorial-link-row">
+              <el-input
+                class="tutorial-link"
+                placeholder="粘贴机场订阅链接，直接下载 Clash 配置"
+                v-model="airportsLink"
+              />
+              <el-button class="tutorial-download-btn" @click="downloadAirportsLink">
+                下载配置
+              </el-button>
+            </div>
           </div>
           <div class="tutorial-sec">
             <div class="tutorial-sec-title">节点名正则 & 资源</div>
@@ -4195,8 +4195,36 @@ export default {
       color: #4338ca;
     }
   }
-  .tutorial-link {
-    margin-top: 10px;
+  .tutorial-link-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+    .tutorial-link {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+  }
+  /* 独立的下载按钮：不走 input-group append；三级选择器压过全局小按钮样式 */
+  .tutorial-link-row .tutorial-download-btn {
+    flex: 0 0 auto;
+    height: 36px;
+    padding: 0 20px;
+    border: none;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    box-shadow: 0 10px 20px -12px rgba(79, 70, 229, 0.95);
+    transition: all 0.2s ease;
+    &:hover,
+    &:focus {
+      background: linear-gradient(135deg, #5b53ea 0%, #7a7cf5 100%);
+      color: #fff;
+      transform: translateY(-1px);
+    }
   }
 }
 
@@ -5217,14 +5245,29 @@ export default {
 .container-content .script-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 .container-content .script-mode {
-  flex: 0 0 150px;
-  width: 150px;
+  flex: 0 0 178px;
+  width: 178px;
 }
 .container-content .script-kw {
-  flex: 1 1 auto;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+/* 关键词/正则标签保持同一行，不被输入框挤压成竖排 */
+.container-content .script-regex-switch {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  .el-switch__label {
+    white-space: nowrap;
+    font-weight: 600;
+    color: #64748b;
+  }
+  .el-switch__label.is-active {
+    color: #4f46e5;
+  }
 }
 .container-content .script-pos-tip {
   font-size: 12px;
@@ -5533,6 +5576,116 @@ export default {
   }
   .container-content .sub-hero .sub-go {
     width: 100%;
+  }
+}
+
+/* ===================== 控件细节统一：输入 / 按钮 / 选择 / 开关 ===================== */
+.container-content {
+  /* 输入框、文本域、下拉框：统一高度、描边与字体，提升可读性 */
+  .el-input__wrapper,
+  .el-textarea__inner,
+  .el-select__wrapper {
+    border-radius: 10px;
+    box-shadow: 0 0 0 1px #dfe6f5 inset;
+    background: #fff;
+    font-size: 13px;
+    color: #334155;
+    transition: box-shadow 0.2s ease, background 0.2s ease;
+    &:hover {
+      box-shadow: 0 0 0 1px #c7d2fe inset;
+    }
+    &.is-focus,
+    &:focus {
+      box-shadow: 0 0 0 1px #818cf8 inset, 0 0 0 3px rgba(99, 102, 241, 0.13) !important;
+    }
+  }
+  .el-input__inner,
+  .el-textarea__inner {
+    font-size: 13px;
+    color: #334155;
+    &::placeholder {
+      color: #94a3b8;
+    }
+  }
+  .el-input--small .el-input__wrapper,
+  .el-select--small .el-select__wrapper {
+    min-height: 32px;
+  }
+  .el-textarea__inner {
+    line-height: 1.65;
+    padding: 9px 12px;
+  }
+
+  /* 统一小按钮的尺寸与层级；原有大按钮（.input-button / .code-actions）保持自己的规格 */
+  .el-button--small {
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid #dbe3f5;
+    border-radius: 9px;
+    background: #fff;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 6px 14px -12px rgba(15, 23, 42, 0.55);
+    transition: all 0.2s ease;
+    &:hover {
+      color: #4f46e5;
+      border-color: #a5b4fc;
+      background: #f7f9ff;
+      transform: translateY(-1px);
+    }
+  }
+  .el-button--small.el-button--primary {
+    border-color: transparent;
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+    color: #fff;
+    &:hover {
+      background: linear-gradient(135deg, #5b53ea 0%, #7a7cf5 100%);
+      color: #fff;
+    }
+  }
+  .el-button--small.el-button--warning {
+    border-color: transparent;
+    background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
+    color: #fff;
+    &:hover {
+      color: #fff;
+    }
+  }
+
+  /* 单选按钮组：统一的圆角与选中态 */
+  .el-radio-button__inner {
+    padding: 8px 14px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #64748b;
+    border-color: #dbe3f5;
+    box-shadow: none;
+  }
+  .el-radio-button.is-active .el-radio-button__inner {
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+    border-color: transparent;
+    color: #fff;
+  }
+
+  /* 开关标签不换行，避免小空间里竖排 */
+  .el-switch__label {
+    white-space: nowrap;
+    font-weight: 600;
+    color: #64748b;
+  }
+  .el-switch__label.is-active {
+    color: #4f46e5;
+  }
+
+  /* 数字输入与说明文字 */
+  .el-input-number {
+    width: 118px;
+  }
+  .adv-desc,
+  .script-tip {
+    color: #64748b;
   }
 }
 </style>
