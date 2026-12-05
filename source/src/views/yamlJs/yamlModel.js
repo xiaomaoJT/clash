@@ -588,6 +588,8 @@ export const buildRules = (opts = {}) => {
     enabled = null,
     geoTarget = "DIRECT",
     finalTarget = "🌏S.全球策略",
+    patches = [],
+    patchPosition = "beforeMatch",
   } = opts;
   const lines = [];
   RULE_SETS.forEach((rs) => {
@@ -596,7 +598,133 @@ export const buildRules = (opts = {}) => {
   });
   lines.push(`GEOIP,CN,${geoTarget}`);
   lines.push(`MATCH,${finalTarget}`);
-  return lines;
+  return applyRulePatches(lines, patches, patchPosition);
+};
+
+/**
+ * XMC@4.3 节点过滤：按关键词/正则保留或排除节点名。
+ * rule: { mode: "include"|"exclude", keywords: "a|b", regex: false }
+ * 返回 true 表示保留；无有效规则时全部保留。
+ */
+export const buildNodeFilter = (rule = {}) => {
+  const { mode = "exclude", keywords = "", regex = false } = rule || {};
+  const raw = String(keywords || "").trim();
+  if (!raw) return () => true;
+  let match;
+  if (regex) {
+    let re;
+    try {
+      re = new RegExp(raw, "i");
+    } catch (e) {
+      return () => true; // 非法正则不拦截，避免生成不可用配置
+    }
+    match = (name) => re.test(name);
+  } else {
+    const keys = raw
+      .split(/[|｜]/)
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    if (!keys.length) return () => true;
+    match = (name) => {
+      const lower = String(name).toLowerCase();
+      return keys.some((k) => lower.indexOf(k) !== -1);
+    };
+  }
+  return (name) => (mode === "include" ? match(name) : !match(name));
+};
+
+/** XMC@4.3 把节点过滤规则转成正则字符串（非法规则返回 null） */
+export const nodeFilterRegex = (rule = {}) => {
+  const { mode = "exclude", keywords = "", regex = false } = rule || {};
+  const raw = String(keywords || "").trim();
+  if (mode === "off" || !raw) return null;
+  if (regex) {
+    try {
+      new RegExp(raw, "i");
+    } catch (e) {
+      return null;
+    }
+    return raw;
+  }
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts = raw
+    .split(/[|｜]/)
+    .map((s) => esc(s.trim()))
+    .filter(Boolean);
+  return parts.length ? parts.join("|") : null;
+};
+
+/** XMC@4.3 静态模式：过滤节点并清理所有策略组引用 */
+export const applyStaticNodeFilter = (cfg, rule) => {
+  const pattern = nodeFilterRegex(rule);
+  if (!pattern) return cfg;
+  const keep = buildNodeFilter(rule);
+  if (Array.isArray(cfg.proxies))
+    cfg.proxies = cfg.proxies.filter((p) => keep(p.name));
+  const groupNames = new Set((cfg["proxy-groups"] || []).map((g) => g.name));
+  (cfg["proxy-groups"] || []).forEach((g) => {
+    ["proxies", "use"].forEach((k) => {
+      if (Array.isArray(g[k]))
+        g[k] = g[k].filter(
+          (n) => groupNames.has(n) || n === "DIRECT" || n === "REJECT" || keep(n)
+        );
+    });
+  });
+  return cfg;
+};
+
+/** XMC@4.3 在线模式：把节点过滤并入 provider 的 exclude-filter / filter */
+export const applyProviderNodeFilter = (providers, rule) => {
+  const pattern = nodeFilterRegex(rule);
+  if (!pattern) return providers;
+  const mode = (rule && rule.mode) || "exclude";
+  const out = JSON.parse(JSON.stringify(providers));
+  Object.values(out).forEach((p) => {
+    if (mode === "include") {
+      // 包含模式只作用于无地区 filter 的 all provider，避免破坏地区分组语义
+      if (p.filter === undefined) p.filter = pattern;
+    } else {
+      const base = p["exclude-filter"];
+      p["exclude-filter"] = base ? `(${base}|${pattern})` : pattern;
+    }
+  });
+  return out;
+};
+
+/**
+ * XMC@4.3 规则补丁注入：把用户自定义规则行插到指定位置。
+ * lines 为字符串数组（已去空行/注释）；position:
+ *   top | beforeRules | beforeGeo | beforeMatch | bottom
+ * 默认 beforeMatch（GEOIP 之后、MATCH 之前）。
+ */
+export const applyRulePatches = (rules, lines = [], position = "beforeMatch") => {
+  const patches = (Array.isArray(lines) ? lines : [])
+    .map((s) => String(s).trim())
+    .filter((s) => s && !/^#/.test(s));
+  if (!patches.length) return rules;
+  const out = [...rules];
+  const matchIdx = out.findIndex((l) => /^MATCH\s*,/i.test(l));
+  const geoIdx = out.findIndex((l) => /^GEOIP\s*,/i.test(l));
+  let at;
+  switch (position) {
+    case "top":
+      at = 0;
+      break;
+    case "beforeRules":
+      at = geoIdx > 0 ? 0 : out.length; // 规则集之前 = 开头
+      break;
+    case "beforeGeo":
+      at = geoIdx > 0 ? geoIdx : out.length;
+      break;
+    case "bottom":
+      at = out.length;
+      break;
+    case "beforeMatch":
+    default:
+      at = matchIdx > 0 ? matchIdx : out.length;
+  }
+  out.splice(at, 0, ...patches);
+  return out;
 };
 
 /**

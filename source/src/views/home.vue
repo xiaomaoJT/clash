@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.2</span>
+          <span class="hero-badge">XMC@4.3</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -994,6 +994,67 @@
               </div>
             </div>
           </el-card>
+          <!-- XMC@4.3 声明式脚本能力：节点过滤 + 规则补丁 -->
+          <el-card class="card-block script-card">
+            <div class="input-div">
+              <span class="input-label">节点与规则补丁</span>
+              <div class="input-content">
+                <div class="script-hint">
+                  不用写脚本：按节点名过滤、向规则表注入自定义规则，两种生成模式都生效。
+                </div>
+                <div class="script-sec">
+                  <div class="script-sec-title">节点过滤</div>
+                  <div class="script-row">
+                    <el-select v-model="nodeFilter.mode" size="small" class="script-mode">
+                      <el-option label="不过滤" value="off" />
+                      <el-option label="仅保留匹配" value="include" />
+                      <el-option label="排除匹配" value="exclude" />
+                    </el-select>
+                    <el-input
+                      v-model="nodeFilter.keywords"
+                      size="small"
+                      class="script-kw"
+                      placeholder="如 剩余|流量|测试站（用 | 分隔多个）"
+                      :disabled="nodeFilter.mode === 'off'"
+                    />
+                    <el-switch
+                      v-model="nodeFilter.regex"
+                      size="small"
+                      active-text="正则"
+                      inactive-text="关键词"
+                      :disabled="nodeFilter.mode === 'off'"
+                    />
+                  </div>
+                  <div class="script-tip">
+                    静态模式直接裁剪节点列表；在线模式并入 provider 的过滤条件。包含模式在在线模式只作用于全部节点源，避免破坏地区分组。
+                  </div>
+                </div>
+                <div class="script-sec">
+                  <div class="script-sec-title">规则补丁</div>
+                  <div class="script-row">
+                    <el-select v-model="patchPosition" size="small" class="script-mode">
+                      <el-option label="MATCH 之前（默认）" value="beforeMatch" />
+                      <el-option label="GEOIP 之前" value="beforeGeo" />
+                      <el-option label="规则集之前" value="beforeRules" />
+                      <el-option label="最前面" value="top" />
+                      <el-option label="最后面" value="bottom" />
+                    </el-select>
+                    <span class="script-pos-tip">选择插入位置</span>
+                  </div>
+                  <el-input
+                    v-model="rulePatches"
+                    type="textarea"
+                    :rows="4"
+                    class="script-textarea"
+                    placeholder="每行一条规则，例：&#10;DOMAIN-SUFFIX,example.com,DIRECT&#10;IP-CIDR,1.2.3.4/32,REJECT&#10;# 以 # 开头的行为注释"
+                  />
+                  <div class="script-tip">
+                    自定义规则按所选位置插入，留空则不注入；# 开头的行会被忽略。
+                  </div>
+                </div>
+              </div>
+            </div>
+          </el-card>
           <el-card class="card-block">
             <div class="input-div">
               <span class="input-label">全部节点</span>
@@ -1348,6 +1409,8 @@ import {
   buildProxyProviders,
   buildOnlineGroups,
   applyAdvanced,
+  applyStaticNodeFilter,
+  applyProviderNodeFilter,
 } from "./yamlJs/yamlModel";
 import { dumpByFormat } from "./yamlJs/dumpModel";
 export default {
@@ -1514,6 +1577,12 @@ export default {
       showAdvanced: false,
       // 自定义混合策略组：[{ name, type, members: [] }]
       customGroups: [],
+      // XMC@4.3 声明式脚本能力替代
+      // 节点过滤：mode off|include|exclude，keywords 用 | 分隔，regex 为正则模式
+      nodeFilter: { mode: "off", keywords: "", regex: false },
+      // 规则补丁：多行规则，patchPosition 决定插入位置
+      rulePatches: "",
+      patchPosition: "beforeMatch",
       // 书写格式弹窗
       formatDialogVisible: false,
       outputFormat: "clash",
@@ -2682,6 +2751,9 @@ export default {
           enabled,
           geoTarget: dataModel.geoTarget,
           finalTarget: dataModel.finalTarget,
+          // XMC@4.3 规则补丁
+          patches: dataModel.rulePatches,
+          patchPosition: dataModel.patchPosition,
         };
 
         if (isOnline) {
@@ -2689,7 +2761,7 @@ export default {
           // 移除静态节点段
           delete arrCode.proxies;
           // 生成 proxy-providers（地区 + all）
-          arrCode["proxy-providers"] = buildProxyProviders(
+          let providers = buildProxyProviders(
             (data.keptSubUrl || "").trim(),
             {
               userAgent: dataModel.providerUA,
@@ -2702,6 +2774,9 @@ export default {
               addFlag: dataModel.proxyNameFlag,
             }
           );
+          // XMC@4.3 节点过滤并入在线 provider
+          providers = applyProviderNodeFilter(providers, dataModel.nodeFilter);
+          arrCode["proxy-providers"] = providers;
           // 地区组名（在线模式：只要策略启用了就保留，节点由 filter 决定）
           proxyGroup.forEach((el) => {
             const def = REGION_DEFS.find((r) => r.strategy === el);
@@ -2792,6 +2867,8 @@ export default {
           purposeGroupObjs,
           customGroupObjs
         );
+        // XMC@4.3 静态模式：按节点名过滤并清理所有策略组引用
+        if (!isOnline) applyStaticNodeFilter(arrCode, dataModel.nodeFilter);
         // 自定义组名也纳入顺序表（幂等），使其可被排序与被规则目标选中
         customGroupObjs.forEach((g) => {
           if (dataModel.groupOrder.indexOf(g.name) === -1)
@@ -5114,6 +5191,53 @@ export default {
   font-size: 12px;
   color: #64748b;
   line-height: 1.65;
+}
+/* XMC@4.3 节点与规则补丁 */
+.container-content .script-hint {
+  font-size: 12.5px;
+  color: #64748b;
+  margin-bottom: 14px;
+}
+.container-content .script-sec {
+  padding: 14px 16px;
+  border: 1px solid #eef2f9;
+  border-radius: 12px;
+  background: #fbfcff;
+  margin-bottom: 12px;
+}
+.container-content .script-sec:last-child {
+  margin-bottom: 0;
+}
+.container-content .script-sec-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 10px;
+}
+.container-content .script-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.container-content .script-mode {
+  flex: 0 0 150px;
+  width: 150px;
+}
+.container-content .script-kw {
+  flex: 1 1 auto;
+}
+.container-content .script-pos-tip {
+  font-size: 12px;
+  color: #94a3b8;
+}
+.container-content .script-textarea {
+  margin-top: 10px;
+}
+.container-content .script-tip {
+  margin-top: 8px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #94a3b8;
 }
 
 /* 源码面板折叠按钮 */

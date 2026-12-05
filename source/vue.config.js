@@ -102,8 +102,8 @@ module.exports = {
   // baseUrl 从 Vue CLI 3.3 起已弃用，请使用publicPath
   // baseUrl: process.env.NODE_ENV === "production" ? "./" : "/",
   publicPath: "./" ,
-  // outputDir: 在npm run build 或 yarn build 时 ，生成文件的目录名称
-  outputDir: "xiaomao-clash",
+  // outputDir: 构建产物输出到仓库根目录的 xiaomao-clash/（与 source/ 平级）
+  outputDir: "../xiaomao-clash",
   // 用于放置生成的静态资源 (js、css、img、fonts) 的；（项目打包之后，静态资源会放在这个文件夹下）
   assetsDir: "assets",
   // 指定生成的 index.html 的输出路径  (打包之后，改变系统默认的index.html的文件名)

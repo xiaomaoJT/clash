@@ -12,11 +12,11 @@
 
 用于 XiaoMao_Clash 自定义配置生成。
 
-**当前版本：XMC@4.2 · 策略自由组合版** · 更新于 2026 年 12 月 05 日
+**当前版本：XMC@4.3 · 声明式脚本能力版** · 更新于 2026 年 12 月 05 日
 
-![XMC@4.2 更新概览与功能全景](./docs/update-overview.png)
+![XMC@4.3 更新概览与功能全景](./docs/update-overview.png)
 
-> 静态快照 / 在线更新双模式 · Cloudflare Workers 订阅中转 · 策略组与高级配置全面开放
+> 静态快照 / 在线更新双模式 · Cloudflare Workers 订阅中转 · 节点过滤与规则补丁免脚本
 
 ---
 
@@ -41,7 +41,7 @@
 
 #### 线上体验地址：[xiaomao-clash](https://static-mp-4c1955c1-4e3f-4ed7-9f2b-ea2165e28195.next.bspapp.com/xiaomao-clash/index.html#/)
 
-> 须知：因 XMC 所部署的为临时测试服务器，无法承受大规模的 IP 访问，若访问时出现错误，请稍后再试或移步 XiaoMaoJT/clash 仓库中下载已生成的打包文件，解压后打开 xiaomao-clash 文件夹，使用浏览器（不支持低内核浏览器，若页面空白，请尝试使用 chrome 浏览器）访问 index.html 文件（或将 index.html 文件拖至浏览器标签栏）即可于本地电脑正常访问，此方式下支持离线访问。感谢您的支持与理解。
+> 须知：因 XMC 所部署的为临时测试服务器，无法承受大规模的 IP 访问，若访问时出现错误，请稍后再试。也可直接下载本仓库，解压后用浏览器打开 `xiaomao-clash/index.html`（或将 `index.html` 拖至浏览器标签栏）——成品无需构建、无需安装 Node.js，支持本地离线访问；页面空白请换用 Chrome 等新版浏览器。感谢您的支持与理解。
 
 ---
 
@@ -72,6 +72,7 @@ XMC@4.2 用「双模式 + Workers 中转」一次性解决：生成器产出带 
 | 🗑️ **所有策略组可移除/恢复（XMC@4.2）** | 不再局限于 GitHub/谷歌组，任意策略组都能移除并从「已移除」区恢复；自动清理组内引用与规则目标，避免配置校验失败 |
 | ⚙️ **高级网络配置** | 端口 / 允许局域网 / 模式 / 外部控制 / Secret、DNS nameserver 与 fake-ip-filter、TUN 与 Sniffer 均可覆盖；每项附带中文说明，label 不再换行 |
 | 📝 **书写格式与链接解析** | 生成时可选 Clash / FLClash（行内 flow）格式；第一步支持粘贴订阅链接直接解析 |
+| 🧩 **节点过滤与规则补丁（XMC@4.3）** | 不用写脚本：按节点名关键词/正则「仅保留 / 排除」，静态模式裁剪节点列表、在线模式并入 provider 过滤条件；自定义规则每行一条，可插入规则集前 / GEOIP 前 / MATCH 前 / 最前 / 最后 |
 | 🖱️ **交互优化** | 策略组拖动排序、步骤条可点可回退、亮色 UI、节点名自定义；教程弹窗重做（四步上手 + Workers 说明） |
 
 ---
@@ -94,9 +95,11 @@ wrangler deploy
 
 #### 🔧 源码与本地开发
 
-本仓库包含完整的 Vue 前端源码，可自行构建与二次开发。
+源码集中在 `source/` 目录，与 `xiaomao-clash/`（成品）平级。想自行构建或二次开发，先进入 `source/`：
 
 ```bash
+cd source
+
 # 1. 安装依赖（首次或依赖变更时）
 npm install
 
@@ -105,9 +108,11 @@ npm run serve
 #   · 打开后第一步即可粘贴「订阅链接」直接解析
 #   · 订阅解析由 devServer 内置的 /sub-fetch 代理完成，需在本机 npm run serve 下使用
 
-# 3. 构建静态站点（产物输出到 xiaomao-clash/ 目录）
+# 3. 构建静态站点（构建产物输出到仓库根目录的 xiaomao-clash/）
 npm run build
 ```
+
+> **直接下载使用**：不需要装 Node、不需要构建。下载 / 解压本仓库后，直接用浏览器打开 `xiaomao-clash/index.html`（或把该文件拖进浏览器标签页）即可离线使用。仅部署成品时只需上传 `xiaomao-clash/` 这一个文件夹。
 
 > **关于订阅链接解析的说明**
 > 机场订阅接口通常不返回跨域头（Access-Control-Allow-Origin），浏览器在「纯静态部署」场景下无法直接跨域拉取。
@@ -134,11 +139,13 @@ npm run build
 
 ---
 
-#### 将文件夹 xiaomao-clash 部署于服务器或本地即可访问。
+#### 成品 xiaomao-clash：下载后直接用浏览器打开，无需构建 / 无需联网
 
-- 服务器：`xxxx/xiaomao-clash/index.html`
+`xiaomao-clash/` 是已打包好的静态站点。把整个仓库下载解压后，双击 `xiaomao-clash/index.html`（或将 `index.html` 拖入浏览器标签页）即可使用，纯本地离线打开，无需安装 Node.js、无需执行任何命令。
+
+- 服务器：把 `xiaomao-clash/` 整个文件夹上传到任意静态空间，访问 `xxxx/xiaomao-clash/index.html`
 - 本地：`file:///xxxxx/xiaomao-clash/index.html`
-- 也可执行 `npm run build` 后，将 `xiaomao-clash/` 目录整体上传到任意静态空间。
+- 需要改源码时：`cd source && npm install && npm run build`，产物会重新生成到根目录的 `xiaomao-clash/`
 
 ---
 
@@ -187,11 +194,11 @@ npm run build
 
 A config generator for XiaoMao_Clash.
 
-**Current version: XMC@4.2 · Free Policy Composition Edition** · Updated 2026-12-05
+**Current version: XMC@4.3 · Declarative Scripting Edition** · Updated 2026-12-05
 
-![XMC@4.2 update overview](./docs/update-overview.png)
+![XMC@4.3 update overview](./docs/update-overview.png)
 
-> Static snapshot / online update dual modes · Cloudflare Workers subscription relay · Policy groups and advanced options fully unlocked
+> Static snapshot / online update dual modes · Cloudflare Workers subscription relay · Node filtering and rule patches without scripts
 
 ---
 
@@ -216,7 +223,7 @@ A config generator for XiaoMao_Clash.
 
 #### Live demo: [xiaomao-clash](https://static-mp-4c1955c1-4e3f-4ed7-9f2b-ea2165e28195.next.bspapp.com/xiaomao-clash/index.html#/)
 
-> Note: XMC runs on a temporary test server that cannot handle heavy traffic. If you see errors, please retry later, or download the prebuilt package from this repository. Unzip it, open the `xiaomao-clash` folder, and open `index.html` in a modern browser (Chrome recommended — older kernels may show a blank page). You can also drag `index.html` into a browser tab. This works fully offline. Thanks for your support.
+> Note: XMC runs on a temporary test server that cannot handle heavy traffic. If you see errors, please retry later, or simply download this repository and open `xiaomao-clash/index.html` in your browser (or drag the file into a browser tab). The prebuilt site needs no build step and no Node.js, and works fully offline. Use a modern browser such as Chrome — older kernels may show a blank page. Thanks for your support.
 
 ---
 
@@ -247,6 +254,7 @@ XMC@4.2 solves all of it with **dual modes + a Workers relay**: the generator em
 | 🗑️ **Remove/restore any policy group (XMC@4.2)** | No longer limited to GitHub/Google groups — remove any group and restore it from the "removed" area; dangling references and rule targets are cleaned automatically |
 | ⚙️ **Advanced network options** | Port / LAN / mode / external controller / secret, DNS nameserver & fake-ip-filter, TUN and Sniffer are all overridable, each with a Chinese description and non-wrapping labels |
 | 📝 **Output format & link parsing** | Choose Clash / FLClash (inline flow) at generation time; paste a subscription URL in step 1 for direct parsing |
+| 🧩 **Node filter & rule patches (XMC@4.3)** | No scripting needed: keep/exclude nodes by keyword or regex — static mode trims the node list, online mode merges into provider filters; custom rules one per line, insertable before rule sets / GEOIP / MATCH / top / bottom |
 | 🖱️ **UX improvements** | Drag-and-drop policy group ordering, clickable steps with back navigation, light-theme UI, custom node naming; redesigned tutorial dialog |
 
 ---
@@ -269,9 +277,11 @@ After deployment, add `https://<your-worker>.workers.dev/<key>` to your client a
 
 #### 🔧 Source & local development
 
-The repository includes the complete Vue front-end source for building and customization.
+Source code lives in `source/`, side by side with the prebuilt `xiaomao-clash/` folder. To build or customize it, enter `source/` first:
 
 ```bash
+cd source
+
 # 1. Install dependencies (first time or after dependency changes)
 npm install
 
@@ -280,9 +290,11 @@ npm run serve
 #   · paste a subscription URL in step 1 for direct parsing
 #   · parsing uses the built-in /sub-fetch proxy, requires npm run serve
 
-# 3. Build the static site (output to xiaomao-clash/)
+# 3. Build the static site (output goes to xiaomao-clash/ at the repo root)
 npm run build
 ```
+
+> **Ready to use out of the box**: no Node.js, no build step. Download/unzip the repository and open `xiaomao-clash/index.html` in your browser (or drag the file into a browser tab) — it works offline. To deploy, upload only the `xiaomao-clash/` folder.
 
 > **About subscription URL parsing**
 > Airport subscription endpoints usually omit CORS headers (Access-Control-Allow-Origin), so browsers cannot fetch them cross-origin in a purely static deployment.
@@ -309,11 +321,13 @@ npm run build
 
 ---
 
-#### Deploy the `xiaomao-clash` folder on a server or locally.
+#### Prebuilt `xiaomao-clash`: download and open it in a browser — no build, no network required
 
-- Server: `xxxx/xiaomao-clash/index.html`
+`xiaomao-clash/` is a prebuilt static site. After downloading the repository, double-click `xiaomao-clash/index.html` (or drag it into a browser tab) to use it entirely offline — Node.js and command-line tools are not needed.
+
+- Server: upload the whole `xiaomao-clash/` folder to any static host, then visit `xxxx/xiaomao-clash/index.html`
 - Local: `file:///xxxxx/xiaomao-clash/index.html`
-- Or run `npm run build` and upload the whole `xiaomao-clash/` folder to any static host.
+- To modify the source: `cd source && npm install && npm run build` — the output is regenerated into `xiaomao-clash/` at the repo root
 
 ---
 
