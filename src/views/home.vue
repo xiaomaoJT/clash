@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.1</span>
+          <span class="hero-badge">XMC@4.2</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -669,8 +669,18 @@
                       <el-input v-model="providerUA" size="small" />
                     </div>
                     <div class="online-row">
-                      <span class="online-label">更新间隔(秒)</span>
-                      <el-input-number v-model="providerInterval" :min="300" size="small" controls-position="right" />
+                      <span class="online-label">自动更新</span>
+                      <div class="online-auto-wrap">
+                        <el-switch v-model="providerNoAuto" size="small" active-text="关闭" inactive-text="开启" />
+                        <el-input-number
+                          v-if="!providerNoAuto"
+                          v-model="providerInterval"
+                          :min="300"
+                          size="small"
+                          controls-position="right"
+                        />
+                        <span v-else class="online-noauto-tip">仅首次拉取，之后手动更新</span>
+                      </div>
                     </div>
                     <div class="online-row">
                       <span class="online-label">测速地址</span>
@@ -827,8 +837,8 @@
                     </el-select>
                     <span class="order-ops">
                       <button
-                        v-if="item == '🦉S.GitHub服务' || item == '🌈S.谷歌服务'"
                         class="order-del"
+                        :title="'移除 ' + item + '（可从下方恢复）'"
                         @click="closeMaoProxy(item)"
                       >
                         移除
@@ -868,6 +878,66 @@
               </div>
             </div>
           </el-card>
+          <!-- XMC@4.2 自定义混合策略组 -->
+          <el-card class="card-block custom-group-card">
+            <div class="input-div">
+              <span class="input-label">自定义混合策略组</span>
+              <div class="input-content">
+                <div class="cg-hint">
+                  自由组合「策略组 + 节点」生成一个新策略，例如把
+                  <code>⚡U.自动选择</code> + <code>🇭🇰U.香港策略</code> + <code>🇯🇵U.日本策略</code>
+                  拼成一个组。成员来自当前已启用的策略组与全部节点。
+                </div>
+                <div
+                  class="cg-item"
+                  v-for="(g, gi) in customGroups"
+                  :key="'cg-' + gi"
+                >
+                  <div class="cg-head">
+                    <span class="cg-index">组 {{ gi + 1 }}</span>
+                    <el-input
+                      class="cg-name"
+                      v-model="g.name"
+                      size="small"
+                      placeholder="新策略组名称，如 🎯我的优选"
+                    />
+                    <el-select v-model="g.type" size="small" class="cg-type">
+                      <el-option
+                        v-for="t in GROUP_TYPES"
+                        :key="t.type"
+                        :label="t.label"
+                        :value="t.type"
+                      />
+                    </el-select>
+                    <button class="cg-del" @click="removeCustomGroup(gi)">删除</button>
+                  </div>
+                  <el-select
+                    v-model="g.members"
+                    multiple
+                    filterable
+                    collapse-tags
+                    size="small"
+                    class="cg-members"
+                    placeholder="选择成员：可混合策略组与节点"
+                  >
+                    <el-option
+                      v-for="opt in customMemberOptions"
+                      :key="opt"
+                      :label="opt"
+                      :value="opt"
+                    />
+                  </el-select>
+                  <div class="cg-selected" v-if="g.members.length">
+                    <span class="cg-selected-tag" v-for="m in g.members" :key="m">{{ m }}</span>
+                  </div>
+                </div>
+                <div class="cg-actions">
+                  <button class="cg-add" @click="addCustomGroup">＋ 添加一个策略组</button>
+                  <span class="cg-count">{{ customGroups.length }} 个自定义组</span>
+                </div>
+              </div>
+            </div>
+          </el-card>
           <!-- P2 高级配置 -->
           <el-card class="card-block advanced-card">
             <div class="input-div">
@@ -878,18 +948,48 @@
                 </div>
                 <div v-show="showAdvanced" class="advanced-body">
                   <div class="adv-grid">
-                    <div class="adv-row"><span>HTTP混合端口</span><el-input-number v-model="advanced['mixed-port']" :min="1" :max="65535" size="small" controls-position="right" /></div>
-                    <div class="adv-row"><span>允许局域网</span><el-switch v-model="advanced['allow-lan']" size="small" /></div>
-                    <div class="adv-row"><span>模式</span><el-select v-model="advanced.mode" size="small"><el-option label="rule" value="rule" /><el-option label="global" value="global" /><el-option label="direct" value="direct" /></el-select></div>
-                    <div class="adv-row"><span>日志级别</span><el-select v-model="advanced['log-level']" size="small"><el-option v-for="l in ['debug','info','warning','error','silent']" :key="l" :label="l" :value="l" /></el-select></div>
-                    <div class="adv-row adv-wide"><span>外部控制</span><el-input v-model="advanced['external-controller']" size="small" /></div>
-                    <div class="adv-row adv-wide"><span>Secret</span><el-input v-model="advanced.secret" size="small" placeholder="留空则不设置" /></div>
-                    <div class="adv-row adv-wide"><span>DNS nameserver</span><el-input v-model="advanced.dns.nameserver" size="small" placeholder="逗号分隔，留空沿用订阅" /></div>
-                    <div class="adv-row adv-wide"><span>fake-ip-filter</span><el-input v-model="advanced.dns['fake-ip-filter']" size="small" placeholder="逗号分隔，留空沿用订阅" /></div>
-                    <div class="adv-row"><span>TUN 模式</span><el-switch v-model="advanced.tun.enable" size="small" /></div>
-                    <div class="adv-row"><span>Sniffer</span><el-switch v-model="advanced.sniffer.enable" size="small" /></div>
+                    <div class="adv-row">
+                      <div class="adv-field"><span class="adv-label">HTTP混合端口</span><span class="adv-desc">客户端连接代理用的本地端口（HTTP/SOCKS 共用一个）</span></div>
+                      <el-input-number v-model="advanced['mixed-port']" :min="1" :max="65535" size="small" controls-position="right" />
+                    </div>
+                    <div class="adv-row">
+                      <div class="adv-field"><span class="adv-label">允许局域网</span><span class="adv-desc">开启后同一局域网其他设备也能连接此端口</span></div>
+                      <el-switch v-model="advanced['allow-lan']" size="small" />
+                    </div>
+                    <div class="adv-row">
+                      <div class="adv-field"><span class="adv-label">模式</span><span class="adv-desc">rule 按规则分流 / global 全部走代理 / direct 全部直连</span></div>
+                      <el-select v-model="advanced.mode" size="small"><el-option label="rule" value="rule" /><el-option label="global" value="global" /><el-option label="direct" value="direct" /></el-select>
+                    </div>
+                    <div class="adv-row">
+                      <div class="adv-field"><span class="adv-label">日志级别</span><span class="adv-desc">排障时调 debug，日常用 info 即可</span></div>
+                      <el-select v-model="advanced['log-level']" size="small"><el-option v-for="l in ['debug','info','warning','error','silent']" :key="l" :label="l" :value="l" /></el-select>
+                    </div>
+                    <div class="adv-row">
+                      <div class="adv-field"><span class="adv-label">外部控制</span><span class="adv-desc">内核控制面板/API 的监听地址，如 127.0.0.1:9090</span></div>
+                      <el-input v-model="advanced['external-controller']" size="small" />
+                    </div>
+                    <div class="adv-row">
+                      <div class="adv-field"><span class="adv-label">Secret</span><span class="adv-desc">访问外部控制接口的密码，留空则不校验</span></div>
+                      <el-input v-model="advanced.secret" size="small" placeholder="留空则不设置" />
+                    </div>
+                    <div class="adv-row">
+                      <div class="adv-field"><span class="adv-label">DNS 服务器</span><span class="adv-desc">域名解析用的 DNS，逗号分隔；留空沿用订阅底稿</span></div>
+                      <el-input v-model="advanced.dns.nameserver" size="small" placeholder="如 223.5.5.5, 119.29.29.29" />
+                    </div>
+                    <div class="adv-row">
+                      <div class="adv-field"><span class="adv-label">Fake-IP 过滤</span><span class="adv-desc">这些域名返回真实 IP 而非伪造 IP，逗号分隔</span></div>
+                      <el-input v-model="advanced.dns['fake-ip-filter']" size="small" placeholder="如 *.local, +.msn.com" />
+                    </div>
+                    <div class="adv-row">
+                      <div class="adv-field"><span class="adv-label">TUN 模式</span><span class="adv-desc">用虚拟网卡接管全局流量，需客户端/系统授权</span></div>
+                      <el-switch v-model="advanced.tun.enable" size="small" />
+                    </div>
+                    <div class="adv-row">
+                      <div class="adv-field"><span class="adv-label">域名嗅探</span><span class="adv-desc">从流量中识别真实域名，提升规则匹配准确度</span></div>
+                      <el-switch v-model="advanced.sniffer.enable" size="small" />
+                    </div>
                   </div>
-                  <div class="adv-tip">留空或默认值即沿用订阅底稿；DNS 字段为逗号分隔字符串，生成时自动拆成数组。</div>
+                  <div class="adv-tip">带说明的字段均为可选项：留空或保持默认值即沿用订阅底稿；DNS 字段用逗号分隔，生成时自动拆成数组。</div>
                 </div>
               </div>
             </div>
@@ -1054,68 +1154,110 @@
     </el-collapse-transition>
 
     <el-dialog
-      title="📖 使用教程"
+      title=""
       v-model="tutorialDialogVisible"
-      width="620px"
+      width="820px"
       class="tutorial-dialog"
+      align-center
     >
       <div class="tutorial-body">
-        <div class="tutorial-sec">
-          <div class="tutorial-sec-title">一、整体流程</div>
-          <div class="tutorial-sec-text">
-            上传机场订阅配置 → 解析节点与策略组 → 预览/自定义节点名与策略顺序 →
-            选择规则源与书写格式 → 生成并复制或下载配置。全流程在浏览器本地完成，不上传任何数据。
+        <div class="tutorial-hero">
+          <div class="tutorial-hero-badge">XMC · 快速上手</div>
+          <div class="tutorial-hero-title">四步做出属于你的 Clash 配置</div>
+          <div class="tutorial-hero-sub">
+            全部在浏览器本地完成，订阅内容不上传任何服务器
           </div>
         </div>
-        <div class="tutorial-sec">
-          <div class="tutorial-sec-title">二、Clash 配置如何获取？</div>
-          <div class="tutorial-sec-text">
-            ① Clash 客户端订阅机场后，配置会保存到客户端配置目录，直接取该 .yaml 文件即可。<br />
-            ② 或在机场订阅链接后拼接 <code>&flag=clash</code>，浏览器访问即下载，手动补上
-            <code>.yaml</code> 后缀即可。
+
+        <div class="tutorial-steps">
+          <div class="tutorial-step">
+            <div class="ts-num">1</div>
+            <div class="ts-body">
+              <div class="ts-title">导入订阅</div>
+              <div class="ts-text">
+                推荐直接粘贴<span class="ts-em">机场订阅链接</span>解析（第一步）；也可上传 Clash 客户端里的
+                <code>.yaml</code> 配置文件。链接解析后会自动留存订阅地址，供在线更新模式使用。
+              </div>
+            </div>
           </div>
-          <el-input
-            class="tutorial-link"
-            placeholder="粘贴机场订阅链接，直接下载 Clash 配置"
-            v-model="airportsLink"
-          >
-            <template #append>
-              <el-button type="primary" @click="downloadAirportsLink">
-                下载Clash配置
-              </el-button>
-            </template>
-          </el-input>
-        </div>
-        <div class="tutorial-sec">
-          <div class="tutorial-sec-title">三、节点名正则说明</div>
-          <div class="tutorial-sec-text">
-            正则删除与替换均支持多字符，用英文 <code>|</code> 间隔，执行顺序为「先删除后替换」；
-            加国旗在两者之间执行。重名节点会自动追加 -2/-3 后缀，若正则处理后出现重名将无法进入下一步。
+          <div class="tutorial-step">
+            <div class="ts-num">2</div>
+            <div class="ts-body">
+              <div class="ts-title">挑选策略</div>
+              <div class="ts-text">
+                按需勾选地区组、功能组（自动选择 / 故障转移 / 负载均衡 / 链式代理）与用途组（流媒体 / AI / 下载 / 电报 / 游戏）。
+                还可在步骤三用<span class="ts-em">自定义混合策略组</span>，把「自动选择 + 香港节点 + 日本节点」拼成新组。
+              </div>
+            </div>
+          </div>
+          <div class="tutorial-step">
+            <div class="ts-num">3</div>
+            <div class="ts-body">
+              <div class="ts-title">调整与分流</div>
+              <div class="ts-text">
+                自定义节点名（正则删除 / 替换 / 加国旗）、拖动排序策略组、移除多余组（可从「已移除」恢复）、
+                为每个规则集指定目标组；高级配置里可改端口、DNS、TUN 等。
+              </div>
+            </div>
+          </div>
+          <div class="tutorial-step">
+            <div class="ts-num">4</div>
+            <div class="ts-body">
+              <div class="ts-title">选择模式与格式 → 生成</div>
+              <div class="ts-text">
+                <span class="ts-em">静态快照</span>：节点固化，改名分组即时生效；
+                <span class="ts-em">在线更新</span>：节点由订阅实时拉取，机场增删自动同步（可关闭自动更新，仅首次拉取）。
+                最后选择 Clash / FLClash 书写格式，复制或下载即可。
+              </div>
+            </div>
           </div>
         </div>
-        <div class="tutorial-sec">
-          <div class="tutorial-sec-title">四、资源与反馈</div>
-          <div class="tutorial-sec-text">
-            <a target="_blank" href="http://s.nfangbian.com/2Ru">图文教程</a>
-            ·
-            <a target="_blank" href="https://t.me/xiaomaoJT">资源频道 xiaomaoJT</a>
-            ·
-            <a target="_blank" href="https://github.com/xiaomaoJT/clash">
-              仓库 xiaomaoJT/clash
-            </a>
-            ·
-            <a
-              target="_blank"
-              href="https://github.com/xiaomaoJT/clash/blob/main/UPDATE.md"
+
+        <div class="tutorial-callout">
+          <div class="tc-title">💡 想让配置像订阅一样「同步 + 显示流量」？</div>
+          <div class="tc-text">
+            本地文件导入的配置没有「同步」按钮，也不显示流量/到期。要恢复这三项能力，需把配置托管为一个订阅地址——
+            仓库 <code>workers/</code> 提供了 Cloudflare Worker 方案：透传机场的
+            <code>subscription-userinfo</code> 响应头，同时返回你生成的配置，机场地址只存 KV 不暴露。部署说明见
+            <a target="_blank" href="https://github.com/xiaomaoJT/clash/tree/main/workers">workers/README.md</a>。
+          </div>
+        </div>
+
+        <div class="tutorial-divider"></div>
+        <div class="tutorial-foot-grid">
+          <div class="tutorial-sec">
+            <div class="tutorial-sec-title">Clash 配置如何获取？</div>
+            <div class="tutorial-sec-text">
+              ① Clash 客户端订阅机场后，取配置目录里的 <code>.yaml</code> 文件；<br />
+              ② 或在订阅链接后拼接 <code>&flag=clash</code> 访问下载，手动补 <code>.yaml</code> 后缀。
+            </div>
+            <el-input
+              class="tutorial-link"
+              placeholder="粘贴机场订阅链接，直接下载 Clash 配置"
+              v-model="airportsLink"
             >
-              更新日志
-            </a>
+              <template #append>
+                <el-button type="primary" @click="downloadAirportsLink">
+                  下载配置
+                </el-button>
+              </template>
+            </el-input>
+          </div>
+          <div class="tutorial-sec">
+            <div class="tutorial-sec-title">节点名正则 & 资源</div>
+            <div class="tutorial-sec-text">
+              删除与替换均支持多字符，用 <code>|</code> 间隔；顺序为「先删除 → 加国旗 → 替换」。重名节点自动追加 -2/-3。<br />
+              <a target="_blank" href="http://s.nfangbian.com/2Ru">图文教程</a>
+              · <a target="_blank" href="https://t.me/xiaomaoJT">资源频道</a>
+              · <a target="_blank" href="https://github.com/xiaomaoJT/clash">仓库</a>
+              · <a target="_blank" href="https://github.com/xiaomaoJT/clash/blob/main/docs/UPDATE.md">更新日志</a>
+            </div>
           </div>
         </div>
       </div>
       <template #footer>
         <el-button type="primary" @click="tutorialDialogVisible = false">
-          我知道了
+          开始配置
         </el-button>
       </template>
     </el-dialog>
@@ -1202,6 +1344,7 @@ import {
   buildRules,
   buildFunctionGroups,
   buildPurposeGroups,
+  buildCustomGroups,
   buildProxyProviders,
   buildOnlineGroups,
   applyAdvanced,
@@ -1340,6 +1483,8 @@ export default {
       // provider 参数（在线模式）
       providerUA: "clash-verge/v1.7.7",
       providerInterval: 3600,
+      // 不自动更新：interval 置 0，订阅仅在客户端首次加载时拉取一次
+      providerNoAuto: false,
       healthUrl: "http://captive.apple.com/",
       healthInterval: 600,
       healthTimeout: 5000,
@@ -1367,6 +1512,8 @@ export default {
         sniffer: { enable: false },
       },
       showAdvanced: false,
+      // 自定义混合策略组：[{ name, type, members: [] }]
+      customGroups: [],
       // 书写格式弹窗
       formatDialogVisible: false,
       outputFormat: "clash",
@@ -1423,6 +1570,19 @@ export default {
         nodes: dataModel[d.key],
       }))
     );
+    // 自定义混合策略组的成员候选：已启用的策略组名 + 全部节点名 + 内置目标
+    const customMemberOptions = computed(() => {
+      const opts = [];
+      const push = (v) => {
+        if (v && opts.indexOf(v) === -1) opts.push(v);
+      };
+      dataModel.groupOrder.forEach(push);
+      dataModel.dealValue_proxies_name.forEach(push);
+      dataModel.infoNodeList.forEach(push);
+      push("DIRECT");
+      push("REJECT");
+      return opts;
+    });
     let handleUpload = async (file) => {
       // console.log(file, await readYamlFile(file.raw));
       resourceList.push(await readYamlFile(file.raw));
@@ -2334,28 +2494,25 @@ export default {
       }
     };
 
-    // 移除固定策略组：记入 removedGroups（响应式），可从「已移除」区恢复
+    // 移除策略组（所有组通用）：记入 removedGroups（响应式），可从「已移除」区恢复
+    // 组本体由 createCLash 依据 MaoProxyList/finishProxyList 重建，删除只在这里记账
     let closeMaoProxy = (val) => {
-      let maoList = JSON.parse(JSON.stringify(dataModel.MaoProxyList));
-      let maoIndex = maoList.indexOf(val);
-      if (maoIndex != -1) {
-        if (dataModel.removedGroups.indexOf(val) === -1)
-          dataModel.removedGroups.push(val);
-        maoList.splice(maoIndex, 1);
-        dataModel.MaoProxyList = maoList;
-        dataModel.groupOrder = dataModel.groupOrder.filter((n) => n != val);
-      }
+      if (!val) return;
+      if (dataModel.removedGroups.indexOf(val) === -1)
+        dataModel.removedGroups.push(val);
+      dataModel.groupOrder = dataModel.groupOrder.filter((n) => n != val);
+      // 同步清理规则目标绑定，避免恢复前生成时指向已删组
+      Object.keys(dataModel.ruleTargets).forEach((k) => {
+        if (dataModel.ruleTargets[k] === val) delete dataModel.ruleTargets[k];
+      });
     };
 
-    // 恢复固定策略组：同步 MaoProxyList / groupOrder / removedGroups 三处
+    // 恢复策略组：从 removedGroups 移除并插回顺序表，组本体在 createCLash 重建
     let restoreMaoProxy = (val) => {
       const idx = dataModel.removedGroups.indexOf(val);
       if (idx === -1) return;
       dataModel.removedGroups.splice(idx, 1);
-      if (dataModel.MaoProxyList.indexOf(val) === -1)
-        dataModel.MaoProxyList.push(val);
       if (dataModel.groupOrder.indexOf(val) === -1) {
-        // 尽量放回固定组区（全球策略之后）
         const anchor = dataModel.groupOrder.indexOf("🌏S.全球策略");
         dataModel.groupOrder.splice(anchor + 1 || 0, 0, val);
       }
@@ -2373,6 +2530,28 @@ export default {
         return ai - bi;
       });
       dataModel.enabledRules = list;
+    };
+
+    // 自定义混合策略组：新增 / 删除
+    let addCustomGroup = () => {
+      dataModel.customGroups.push({
+        name: "",
+        type: "select",
+        members: [],
+        useProviders: [],
+      });
+    };
+    let removeCustomGroup = (index) => {
+      const g = dataModel.customGroups[index];
+      if (!g) return;
+      // 同步从顺序表与规则目标里移除该组名
+      if (g.name) {
+        dataModel.groupOrder = dataModel.groupOrder.filter((n) => n != g.name);
+        Object.keys(dataModel.ruleTargets).forEach((k) => {
+          if (dataModel.ruleTargets[k] === g.name) delete dataModel.ruleTargets[k];
+        });
+      }
+      dataModel.customGroups.splice(index, 1);
     };
 
     // 策略组顺序：上移 / 下移（保留兼容）
@@ -2514,7 +2693,8 @@ export default {
             (data.keptSubUrl || "").trim(),
             {
               userAgent: dataModel.providerUA,
-              interval: dataModel.providerInterval,
+              // interval: 0 = 禁用自动更新，仅首次加载拉取（Mihomo/Clash.Meta 语义）
+              interval: dataModel.providerNoAuto ? 0 : dataModel.providerInterval,
               healthUrl: dataModel.healthUrl,
               healthInterval: dataModel.healthInterval,
               nodeDel: dataModel.proxyNameDel,
@@ -2600,10 +2780,23 @@ export default {
           regionNames: proxyGroupName,
           includeFunctions: functionNames,
         });
+        // ②-c 自定义混合策略组（用户命名 / 类型 / 成员）
+        const customGroupObjs = buildCustomGroups(dataModel.customGroups, {
+          healthUrl: dataModel.healthUrl,
+          interval: dataModel.healthInterval,
+          timeout: Number(dataModel.healthTimeout) || 5000,
+          tolerance: Number(dataModel.tolerance) || 100,
+        });
         arrCode["proxy-groups"] = arrCode["proxy-groups"].concat(
           functionGroupObjs,
-          purposeGroupObjs
+          purposeGroupObjs,
+          customGroupObjs
         );
+        // 自定义组名也纳入顺序表（幂等），使其可被排序与被规则目标选中
+        customGroupObjs.forEach((g) => {
+          if (dataModel.groupOrder.indexOf(g.name) === -1)
+            dataModel.groupOrder.push(g.name);
+        });
 
         // ③ 规则源 + 规则（支持勾选与目标绑定）
         arrCode["rule-providers"] = buildRuleProviders(
@@ -2613,33 +2806,53 @@ export default {
         );
         arrCode.rules = buildRules(ruleOpts);
 
-        // ④ 移除被删除的固定服务组（GitHub/谷歌）及其规则与规则集
+        // ④ 移除被删除的策略组（所有组通用）+ 清理悬空引用
         if (dataModel.removedGroups.length) {
           const findObj = {
             "🦉S.GitHub服务": "GitHub",
             "🌈S.谷歌服务": "Google",
           };
+          const removed = dataModel.removedGroups;
           dataModel.removedGroups.forEach((el) => {
             const findMao = arrCode["proxy-groups"].findIndex(
               (i) => i.name == el
             );
+            if (findMao != -1) arrCode["proxy-groups"].splice(findMao, 1);
+            // GitHub/谷歌组被删时，同步移除对应规则与规则集
             const findRule = arrCode["rules"].findIndex(
               (i) => i.indexOf(el) != -1
             );
-            if (findMao != -1) {
-              arrCode["proxy-groups"].splice(findMao, 1);
-              if (findRule != -1) arrCode["rules"].splice(findRule, 1);
-              if (
-                findObj[el] &&
-                arrCode["rule-providers"].hasOwnProperty(findObj[el])
-              ) {
-                Reflect.deleteProperty(
-                  arrCode["rule-providers"],
-                  findObj[el]
-                );
-              }
+            if (findRule != -1) arrCode["rules"].splice(findRule, 1);
+            if (
+              findObj[el] &&
+              arrCode["rule-providers"].hasOwnProperty(findObj[el])
+            ) {
+              Reflect.deleteProperty(arrCode["rule-providers"], findObj[el]);
             }
           });
+          // 清理仍存活策略组内指向被删组的引用（proxies/use），避免 Mihomo 校验失败
+          arrCode["proxy-groups"].forEach((g) => {
+            ["proxies", "use"].forEach((k) => {
+              if (Array.isArray(g[k]))
+                g[k] = g[k].filter((n) => removed.indexOf(n) === -1);
+            });
+          });
+          // 规则目标指向被删组的，重定向到 DIRECT；MATCH 兜底同理
+          const redirect = (target) =>
+            removed.indexOf(target) !== -1 ? "DIRECT" : target;
+          arrCode.rules = arrCode.rules.map((line) => {
+            const parts = line.split(",");
+            if (parts[0] === "MATCH") {
+              parts[1] = redirect(parts[1]);
+            } else if (parts.length >= 3) {
+              parts[2] = redirect(parts[2]);
+            }
+            return parts.join(",");
+          });
+          if (removed.indexOf(dataModel.finalTarget) !== -1)
+            dataModel.finalTarget = "DIRECT";
+          if (removed.indexOf(dataModel.geoTarget) !== -1)
+            dataModel.geoTarget = "DIRECT";
         }
 
         // ⑤ 按用户自定义顺序输出策略组（未在顺序表中的附加在末尾）
@@ -2879,6 +3092,18 @@ export default {
       }
     );
 
+    // 自定义策略组名称变更时，实时同步到顺序表，便于排序与规则目标绑定
+    watch(
+      () => dataModel.customGroups.map((g) => g.name).join("|"),
+      () => {
+        dataModel.customGroups.forEach((g) => {
+          const n = (g.name || "").trim();
+          if (n && dataModel.groupOrder.indexOf(n) === -1)
+            dataModel.groupOrder.push(n);
+        });
+      }
+    );
+
     onMounted(() => {
       let text = [
         "靓仔靓女，来都来了，还不关注一波？",
@@ -2918,6 +3143,9 @@ export default {
       closeMaoProxy,
       restoreMaoProxy,
       toggleRule,
+      customMemberOptions,
+      addCustomGroup,
+      removeCustomGroup,
       GROUP_TYPES,
       FUNCTION_GROUPS,
       PURPOSE_GROUPS,
@@ -3757,21 +3985,127 @@ export default {
 
 /* ===== 教程弹窗 ===== */
 .tutorial-body {
-  .tutorial-sec {
-    padding: 12px 0;
-    border-bottom: 1px dashed #eef2f9;
-    &:last-child {
-      border-bottom: none;
+  .tutorial-hero {
+    position: relative;
+    overflow: hidden;
+    padding: 22px 26px;
+    margin: -20px -20px 18px;
+    border-radius: 16px 16px 0 0;
+    background: linear-gradient(135deg, #eef2ff 0%, #f0f9ff 55%, #ecfeff 100%);
+    border-bottom: 1px solid #e0e7ff;
+  }
+  .tutorial-hero-badge {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: #4f46e5;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .tutorial-hero-title {
+    margin-top: 10px;
+    font-size: 22px;
+    font-weight: 800;
+    color: #1e293b;
+    letter-spacing: -0.3px;
+  }
+  .tutorial-hero-sub {
+    margin-top: 5px;
+    font-size: 13px;
+    color: #64748b;
+  }
+  .tutorial-steps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .tutorial-step {
+    display: flex;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid #e8edf7;
+    border-radius: 14px;
+    background: #fff;
+    transition: all 0.2s ease;
+    &:hover {
+      border-color: #c7d2fe;
+      box-shadow: 0 6px 18px rgba(79, 70, 229, 0.08);
+      transform: translateY(-2px);
     }
+  }
+  .ts-num {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .ts-body {
+    min-width: 0;
+  }
+  .ts-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 4px;
+  }
+  .ts-text {
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: #64748b;
+  }
+  .ts-em {
+    color: #4f46e5;
+    font-weight: 700;
+  }
+  .tutorial-callout {
+    margin-top: 16px;
+    padding: 14px 18px;
+    border-radius: 14px;
+    border: 1px solid #fde68a;
+    background: linear-gradient(135deg, #fffbeb, #fff7ed);
+  }
+  .tc-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #b45309;
+    margin-bottom: 5px;
+  }
+  .tc-text {
+    font-size: 12.5px;
+    line-height: 1.75;
+    color: #92400e;
+  }
+  .tutorial-divider {
+    height: 1px;
+    margin: 18px 0 4px;
+    background: linear-gradient(90deg, transparent, #e2e8f0, transparent);
+  }
+  .tutorial-foot-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .tutorial-sec {
+    padding: 10px 0;
   }
   .tutorial-sec-title {
     color: #1e293b;
     font-weight: 700;
+    font-size: 14px;
     margin-bottom: 6px;
   }
   .tutorial-sec-text {
     color: #64748b;
-    font-size: 13px;
+    font-size: 12.5px;
     line-height: 1.8;
     a {
       color: #4f46e5;
@@ -4490,6 +4824,110 @@ export default {
   color: #94a3b8;
 }
 
+/* XMC@4.2 自定义混合策略组 */
+.container-content .cg-hint {
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: #64748b;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: #f7f9ff;
+  border: 1px solid #e8edf7;
+}
+.container-content .cg-hint code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 11.5px;
+}
+.container-content .cg-item {
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  border: 1px solid #e6ebf7;
+  border-radius: 14px;
+  background: #fff;
+}
+.container-content .cg-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.container-content .cg-index {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 12px;
+  font-weight: 700;
+}
+.container-content .cg-name {
+  flex: 1;
+  min-width: 140px;
+}
+.container-content .cg-type {
+  flex: 0 0 130px;
+  width: 130px;
+}
+.container-content .cg-del {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fff5f5;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.container-content .cg-del:hover {
+  background: #fee2e2;
+}
+.container-content .cg-members {
+  width: 100%;
+}
+.container-content .cg-selected {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.container-content .cg-selected-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f1f5fd;
+  color: #475569;
+  font-size: 11.5px;
+}
+.container-content .cg-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.container-content .cg-add {
+  padding: 8px 16px;
+  border: 1px dashed #a5b4fc;
+  border-radius: 10px;
+  background: #f7f9ff;
+  color: #4f46e5;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.container-content .cg-add:hover {
+  border-style: solid;
+  background: #eef2ff;
+}
+.container-content .cg-count {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
 /* XMC@4.1 双模式 / 规则目标 / 已移除 / 高级配置 */
 .container-content .mode-group {
   margin-bottom: 12px;
@@ -4530,6 +4968,21 @@ export default {
   margin-top: 12px;
   padding-top: 14px;
   border-top: 1px dashed #e6ebf7;
+}
+.container-content .online-auto-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.container-content .online-noauto-tip {
+  font-size: 12px;
+  color: #d97706;
+  font-weight: 600;
+}
+.container-content .adv-row > .el-input {
+  flex: 0 0 190px;
+  width: 190px;
 }
 .container-content .rule-chip.is-off {
   opacity: 0.55;
@@ -4614,24 +5067,53 @@ export default {
 .container-content .adv-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 20px;
+  gap: 14px 24px;
 }
 .container-content .adv-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
-  color: #475569;
+  gap: 16px;
+  min-height: 46px;
+  padding: 8px 14px;
+  border: 1px solid #eef2f9;
+  border-radius: 12px;
+  background: #fbfcff;
 }
-.container-content .adv-row.adv-wide {
-  grid-column: 1 / -1;
+.container-content .adv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.container-content .adv-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+  white-space: nowrap;
+}
+.container-content .adv-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #94a3b8;
+}
+.container-content .adv-row > .el-input-number,
+.container-content .adv-row > .el-select {
+  flex: 0 0 118px;
+  width: 118px;
+}
+.container-content .adv-row > .el-switch {
+  flex: 0 0 auto;
 }
 .container-content .adv-tip {
-  margin-top: 12px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f7f9ff;
   font-size: 12px;
-  color: #94a3b8;
-  line-height: 1.6;
+  color: #64748b;
+  line-height: 1.65;
 }
 
 /* 源码面板折叠按钮 */

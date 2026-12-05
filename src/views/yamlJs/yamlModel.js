@@ -167,12 +167,12 @@ export const GROUP_TYPES = [
 ];
 
 // ===== 功能型策略组（节点级）：按内核能力独立于地区分组 =====
+// 注：手动选择不再单列——内置「🎲S.手动选择」已覆盖，避免重复
 export const FUNCTION_GROUPS = [
   { key: "auto", strategy: "自动选择", flag: "⚡", tag: "U", type: "url-test", hint: "延迟最低节点" },
   { key: "fallback", strategy: "故障转移", flag: "🛟", tag: "F", type: "fallback", hint: "主节点失效切备用" },
   { key: "balance", strategy: "负载均衡", flag: "⚖️", tag: "B", type: "load-balance", hint: "多节点轮询" },
   { key: "relay", strategy: "链式代理", flag: "🔗", tag: "R", type: "relay", hint: "多节点串联中转" },
-  { key: "manual", strategy: "手动优选", flag: "🎯", tag: "S", type: "select", hint: "自主点选节点" },
 ];
 
 // ===== 特殊用途策略组（规则级）：配合规则集分流 =====
@@ -407,6 +407,43 @@ export const buildPurposeGroups = (selected, opts = {}) => {
       [online ? "use" : "proxies"]: online ? ["all"] : candidates,
     })
   );
+};
+
+/**
+ * 构建「自定义混合策略组」：用户自由命名 + 选类型 + 挑选成员。
+ * 成员可混合：地区组名 / 功能组名 / 用途组名 / 具体节点名 / DIRECT / REJECT。
+ * static 模式：成员直接写进 proxies；online 模式：非 provider 成员写进 proxies，
+ * 若含节点级 provider（hk/tw/.../all）则用 use 引用，二者可并存。
+ * groups: [{ name, type, members: [...], useProviders: [...] }]
+ */
+export const buildCustomGroups = (groups = [], opts = {}) => {
+  const {
+    healthUrl = "http://captive.apple.com/",
+    interval = 216000,
+    timeout = 5000,
+    tolerance = 100,
+  } = opts;
+  if (!Array.isArray(groups)) return [];
+  return groups
+    .filter((g) => g && g.name && Array.isArray(g.members) && g.members.length)
+    .map((g) => {
+      const type = g.type || "select";
+      const out = {
+        name: g.name,
+        type,
+        proxies: [...g.members],
+      };
+      if (Array.isArray(g.useProviders) && g.useProviders.length) {
+        out.use = [...g.useProviders];
+      }
+      if (type !== "select" && type !== "relay") {
+        out.url = healthUrl;
+        out.interval = interval;
+        out.timeout = timeout;
+        if (type === "url-test" || type === "fallback") out.tolerance = tolerance;
+      }
+      return out;
+    });
 };
 
 /**
