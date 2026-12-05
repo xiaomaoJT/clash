@@ -280,7 +280,8 @@ XMC 页面生成配置后**不会自动同步到 Worker**。每次改动都要�
 | POST 成功但内容还是旧的 | 没重新生成 `config.json`，或 key 不一致 | 检查 key 拼写；重新 POST 后用 `?raw=1` 验证 |
 | 换过 KV ID 后配置丢失 | 新 Worker 指向了新 KV | 重新 POST 写入配置 |
 | 客户端缓存旧配置 | 客户端自身缓存 | 删掉订阅重新添加，或地址后加 `?v=1` 测试 |
-| 流量不显示 | 机场 `subUrl` 没填，或 UA 不一致 | 确认 `config.json` 里 `subUrl` 正确、`ua` 与页面一致 |
+| 流量不显示 | 机场 `subUrl` 没填、UA 不一致，或机场/WAF 拒绝 Cloudflare 出口 IP | 确认 `config.json` 里 `subUrl` 正确、`ua` 与页面一致；若 Worker 内部拉订阅返回 403（如 Cloudflare 1003 禁止直接 IP 访问），需换成机场的域名订阅地址 |
+| 到期日期空白但流量正常 | 机场返回 `expire=` 空值（永不过期套餐常见） | 属正常现象；Worker 会自动补成 `expire=0`，不会编造到期时间 |
 
 ---
 

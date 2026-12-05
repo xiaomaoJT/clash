@@ -31,6 +31,20 @@ const PASS_HEADERS = [
 
 const DEFAULT_UA = "clash-verge/v1.7.7";
 
+/**
+ * 部分机场返回 `expire=` 空值，一些客户端会因此丢弃整条 subscription-userinfo，
+ * 于是上传 / 下载 / 总量也一起看不到。这里把空的数值字段补 0，并补上缺失的 expire。
+ */
+function normalizeUserInfo(value) {
+  if (!value) return value;
+  let out = value.replace(
+    /(^|;\s*)(upload|download|total|expire)\s*=\s*(?=;|$)/gi,
+    (_m, sep, key) => `${sep}${key}=0`
+  );
+  if (!/(^|;)\s*expire\s*=/i.test(out)) out = `${out.trim()}; expire=0`;
+  return out;
+}
+
 function json(body, status = 200, extra = {}) {
   return new Response(JSON.stringify(body, null, 2), {
     status,
@@ -62,12 +76,14 @@ async function fetchSubHeaders(subUrl, ua) {
     const out = {};
     PASS_HEADERS.forEach((h) => {
       const v = res.headers.get(h);
-      if (v) out[h] = v;
+      if (v) out[h] = /user-?info/i.test(h) ? normalizeUserInfo(v) : v;
     });
     // 部分机场把流量信息放在自定义头，做一次兜底扫描
     if (!out["subscription-userinfo"]) {
       res.headers.forEach((v, k) => {
-        if (/user-?info|bandwidth|traffic/i.test(k) && !out[k]) out[k] = v;
+        if (/user-?info|bandwidth|traffic/i.test(k) && !out[k]) {
+          out[k] = /user-?info/i.test(k) ? normalizeUserInfo(v) : v;
+        }
       });
     }
     // 消费掉 body，避免连接泄漏
