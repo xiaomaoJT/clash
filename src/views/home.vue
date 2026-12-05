@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@3.2</span>
+          <span class="hero-badge">XMC@4.1</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -378,7 +378,7 @@
                 </el-button>
                 <span class="chip-hint">
                   已选 {{ checkProxyList.length }} / {{ proxyList.length }} 个，
-                  无节点的策略将自动忽略
+                  地区策略无节点将自动忽略；功能/用途策略始终有效
                 </span>
               </div>
               <div class="chip-box">
@@ -386,7 +386,12 @@
                   v-for="item in proxyList"
                   :key="item"
                   class="chip"
-                  :class="{ 'is-active': checkProxyList.includes(item) }"
+                  :class="{
+                    'is-active': checkProxyList.includes(item),
+                    'chip-function': FUNCTION_GROUPS.some(g => g.strategy === item),
+                    'chip-purpose': PURPOSE_GROUPS.some(g => g.strategy === item),
+                  }"
+                  :title="(FUNCTION_GROUPS.concat(PURPOSE_GROUPS).find(g => g.strategy === item) || {}).hint || ''"
                   @click="toggleCheck('checkProxyList', item)"
                 >
                   {{ item }}
@@ -412,6 +417,36 @@
     <el-collapse-transition>
       <div v-show="activeStep == 2">
         <div class="content-input">
+          <div class="strategy-intro">
+            <div class="strategy-intro-head">
+              <span class="strategy-intro-title">🧩 已启用策略概览</span>
+              <span class="strategy-intro-note">
+                功能型策略按内核能力处理节点；用途型策略配合规则集分流
+              </span>
+            </div>
+            <div class="strategy-intro-groups">
+              <div class="strategy-intro-block">
+                <span class="sib-label">功能型</span>
+                <span
+                  class="sib-chip"
+                  v-for="g in FUNCTION_GROUPS.filter(x => finishProxyList.includes(x.strategy))"
+                  :key="'f-'+g.key"
+                  :title="g.hint"
+                >{{ g.flag }} {{ g.strategy }}</span>
+                <span class="sib-empty" v-if="!FUNCTION_GROUPS.some(x => finishProxyList.includes(x.strategy))">未选择</span>
+              </div>
+              <div class="strategy-intro-block">
+                <span class="sib-label">用途型</span>
+                <span
+                  class="sib-chip sib-purpose"
+                  v-for="g in PURPOSE_GROUPS.filter(x => finishProxyList.includes(x.strategy))"
+                  :key="'p-'+g.key"
+                  :title="g.hint"
+                >{{ g.flag }} {{ g.strategy }}</span>
+                <span class="sib-empty" v-if="!PURPOSE_GROUPS.some(x => finishProxyList.includes(x.strategy))">未选择</span>
+              </div>
+            </div>
+          </div>
           <el-row class="json-row">
             <el-col :span="12">
               <label>🏓️ 节点组源码</label>
@@ -1156,11 +1191,17 @@ import {
   REGION_DEFS,
   RULE_SETS,
   GROUP_TYPES,
+  FUNCTION_GROUPS,
+  PURPOSE_GROUPS,
+  EXTRA_STRATEGIES,
+  extraGroupName,
   INFO_NODE_RE,
   buildBaseConfig,
   buildRuleProviders,
   buildFixedGroups,
   buildRules,
+  buildFunctionGroups,
+  buildPurposeGroups,
   buildProxyProviders,
   buildOnlineGroups,
   applyAdvanced,
@@ -1272,6 +1313,10 @@ export default {
         "韩国策略",
         "大陆策略",
         "其他策略",
+        // 功能型策略组
+        ...FUNCTION_GROUPS.map((g) => g.strategy),
+        // 特殊用途策略组
+        ...PURPOSE_GROUPS.map((g) => g.strategy),
       ],
       checkProxyList: [
         "香港策略",
@@ -2181,6 +2226,8 @@ export default {
         );
         customList = [];
         customCheckProxyList.forEach((el) => {
+          // 功能型/用途型策略不依赖地区节点，始终有效
+          if (EXTRA_STRATEGIES.indexOf(el) !== -1) return;
           switch (el) {
             case "香港策略":
               dataModel.hk_node.length ? "" : customList.push(el);
@@ -2264,7 +2311,20 @@ export default {
             return def ? def.flag + "U." + el : null;
           })
           .filter(Boolean);
-        dataModel.groupOrder = [...dataModel.MaoProxyList, ...regionGroupNames];
+        const extraGroupNames = dataModel.finishProxyList
+          .filter((el) => EXTRA_STRATEGIES.indexOf(el) !== -1)
+          .map((el) => {
+            const def = [...FUNCTION_GROUPS, ...PURPOSE_GROUPS].find(
+              (g) => g.strategy === el
+            );
+            return def ? extraGroupName(def) : null;
+          })
+          .filter(Boolean);
+        dataModel.groupOrder = [
+          ...dataModel.MaoProxyList,
+          ...regionGroupNames,
+          ...extraGroupNames,
+        ];
 
         dataModel.removedGroups = [];
         setTimeout(() => {
@@ -2510,6 +2570,40 @@ export default {
             ]
           ).concat(regionGroups);
         }
+
+        // ②-b 功能型 / 特殊用途策略组（两种模式通用）
+        const selectedFunctions = proxyGroup.filter((el) =>
+          FUNCTION_GROUPS.some((g) => g.strategy === el)
+        );
+        const selectedPurposes = proxyGroup.filter((el) =>
+          PURPOSE_GROUPS.some((g) => g.strategy === el)
+        );
+        // 类型覆盖 key 统一用「策略组名」，与步骤3下拉绑定一致
+        const functionTypeOverrides = {};
+        FUNCTION_GROUPS.forEach((fg) => {
+          const gname = extraGroupName(fg);
+          if (dataModel.regionGroupTypes[gname])
+            functionTypeOverrides[fg.strategy] = dataModel.regionGroupTypes[gname];
+        });
+        const functionGroupObjs = buildFunctionGroups(selectedFunctions, {
+          nodeNames: dataModel.dealValue_proxies_name,
+          online: isOnline,
+          healthUrl: dataModel.healthUrl,
+          interval: dataModel.healthInterval,
+          timeout: Number(dataModel.healthTimeout) || 5000,
+          tolerance: Number(dataModel.tolerance) || 100,
+          groupTypes: functionTypeOverrides,
+        });
+        const functionNames = functionGroupObjs.map((g) => g.name);
+        const purposeGroupObjs = buildPurposeGroups(selectedPurposes, {
+          online: isOnline,
+          regionNames: proxyGroupName,
+          includeFunctions: functionNames,
+        });
+        arrCode["proxy-groups"] = arrCode["proxy-groups"].concat(
+          functionGroupObjs,
+          purposeGroupObjs
+        );
 
         // ③ 规则源 + 规则（支持勾选与目标绑定）
         arrCode["rule-providers"] = buildRuleProviders(
@@ -2825,6 +2919,8 @@ export default {
       restoreMaoProxy,
       toggleRule,
       GROUP_TYPES,
+      FUNCTION_GROUPS,
+      PURPOSE_GROUPS,
       RULE_SETS,
     };
   },
@@ -4309,7 +4405,92 @@ export default {
   }
 }
 
-/* XMC@4.0 双模式 / 规则目标 / 已移除 / 高级配置 */
+/* XMC@4.1 新增策略 chip 区分 */
+.container-content .chip.chip-function {
+  border-left: 3px solid #0ea5e9;
+}
+.container-content .chip.chip-function.is-active {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+  color: #0369a1;
+}
+.container-content .chip.chip-purpose {
+  border-left: 3px solid #f59e0b;
+}
+.container-content .chip.chip-purpose.is-active {
+  background: #fef3c7;
+  border-color: #fbbf24;
+  color: #92400e;
+}
+
+/* XMC@4.1 策略概览（步骤2） */
+.container-content .strategy-intro {
+  background: linear-gradient(135deg, #f0fdf6, #ffffff);
+  border: 1px solid #d1f2e2;
+  border-radius: 16px;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 6px 18px rgba(16, 40, 33, 0.05);
+}
+.container-content .strategy-intro-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.container-content .strategy-intro-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0d8f66;
+}
+.container-content .strategy-intro-note {
+  font-size: 13px;
+  color: #64748b;
+}
+.container-content .strategy-intro-groups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.container-content .strategy-intro-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid #e6f3ee;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.container-content .sib-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #0f9d6e;
+  background: #e9faf2;
+  padding: 4px 10px;
+  border-radius: 8px;
+  margin-right: 4px;
+}
+.container-content .sib-chip {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+.container-content .sib-purpose {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #92400e;
+}
+.container-content .sib-empty {
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+/* XMC@4.1 双模式 / 规则目标 / 已移除 / 高级配置 */
 .container-content .mode-group {
   margin-bottom: 12px;
 }

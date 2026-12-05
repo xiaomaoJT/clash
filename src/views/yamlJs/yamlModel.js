@@ -166,6 +166,33 @@ export const GROUP_TYPES = [
   { type: "relay", label: "链式代理", hint: "多节点串联" },
 ];
 
+// ===== 功能型策略组（节点级）：按内核能力独立于地区分组 =====
+export const FUNCTION_GROUPS = [
+  { key: "auto", strategy: "自动选择", flag: "⚡", tag: "U", type: "url-test", hint: "延迟最低节点" },
+  { key: "fallback", strategy: "故障转移", flag: "🛟", tag: "F", type: "fallback", hint: "主节点失效切备用" },
+  { key: "balance", strategy: "负载均衡", flag: "⚖️", tag: "B", type: "load-balance", hint: "多节点轮询" },
+  { key: "relay", strategy: "链式代理", flag: "🔗", tag: "R", type: "relay", hint: "多节点串联中转" },
+  { key: "manual", strategy: "手动优选", flag: "🎯", tag: "S", type: "select", hint: "自主点选节点" },
+];
+
+// ===== 特殊用途策略组（规则级）：配合规则集分流 =====
+export const PURPOSE_GROUPS = [
+  { key: "media", strategy: "流媒体", flag: "🎬", hint: "Netflix / Disney / YouTube" },
+  { key: "ai", strategy: "AI服务", flag: "🤖", hint: "ChatGPT / Claude / Gemini" },
+  { key: "download", strategy: "下载加速", flag: "⬇️", hint: "大流量下载" },
+  { key: "telegram", strategy: "电报", flag: "✈️", hint: "Telegram" },
+  { key: "game", strategy: "游戏", flag: "🎮", hint: "游戏加速" },
+];
+
+// 策略组标准命名：flag + tag + "." + 名称
+export const extraGroupName = (def) => `${def.flag}${def.tag || "S"}.${def.strategy}`;
+
+// 所有新增策略名（用于步骤2勾选校验：这些不依赖地区节点）
+export const EXTRA_STRATEGIES = [
+  ...FUNCTION_GROUPS.map((g) => g.strategy),
+  ...PURPOSE_GROUPS.map((g) => g.strategy),
+];
+
 // 兜底基础配置（订阅缺少 dns 等字段时使用，字段会被订阅值覆盖）
 export const DEFAULT_BASE = {
   "mixed-port": 7890,
@@ -322,6 +349,65 @@ export const buildFixedGroups = (regionNames, nodeNames, manualNames) => [
     ],
   },
 ];
+
+/**
+ * 构建「功能型策略组」：自动选择 / 故障转移 / 负载均衡 / 链式代理 / 手动优选。
+ * static 模式：proxies 引用真实节点名；online 模式：use 引用 provider。
+ * opts.selected 为选中的策略名数组，opts.groupTypes 可覆盖类型。
+ */
+export const buildFunctionGroups = (selected, opts = {}) => {
+  const {
+    nodeNames = [],
+    online = false,
+    healthUrl = "http://captive.apple.com/",
+    interval = 216000,
+    timeout = 5000,
+    tolerance = 100,
+    groupTypes = {},
+  } = opts;
+  const groups = [];
+  FUNCTION_GROUPS.forEach((fg) => {
+    if (selected.indexOf(fg.strategy) === -1) return;
+    const type = groupTypes[fg.strategy] || fg.type;
+    const g = {
+      name: extraGroupName(fg),
+      type,
+      [online ? "use" : "proxies"]: online ? ["all"] : [...nodeNames],
+    };
+    if (type !== "select" && type !== "relay") {
+      g.url = healthUrl;
+      g.interval = interval;
+      g.timeout = timeout;
+      if (type === "url-test" || type === "fallback") g.tolerance = tolerance;
+    }
+    groups.push(g);
+  });
+  return groups;
+};
+
+/**
+ * 构建「特殊用途策略组」：流媒体 / AI服务 / 下载 / 游戏 / 电报。
+ * 这些是 select 组，候选为全部节点/地区组/全球策略/手动选择，配合规则集分流。
+ */
+export const buildPurposeGroups = (selected, opts = {}) => {
+  const { online = false, regionNames = [], includeFunctions = [] } = opts;
+  const candidates = [
+    "🌏S.全球策略",
+    ...regionNames,
+    "🏳️‍🌈U.全部节点",
+    "🎲S.手动选择",
+    ...includeFunctions,
+    "DIRECT",
+    "REJECT",
+  ];
+  return PURPOSE_GROUPS.filter((pg) => selected.indexOf(pg.strategy) !== -1).map(
+    (pg) => ({
+      name: extraGroupName(pg),
+      type: "select",
+      [online ? "use" : "proxies"]: online ? ["all"] : candidates,
+    })
+  );
+};
 
 /**
  * 构建在线更新模式的 proxy-providers。
