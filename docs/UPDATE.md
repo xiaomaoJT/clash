@@ -12,6 +12,15 @@
 
 > 20261205
 
+- XMC @4.6 · FLClash 兼容修正版
+- 深度排查 FLClash 报错：上次只改了地区 provider 的 `header.User-Agent`，**`all` provider 仍为标量**（报错 `parse proxy provider all error`）；现已统一为字符串数组
+- 同时修正 `override.proxy-name` 为 Mihomo / FLClash 要求的对象数组 `[{pattern, target}]`，原来扁平字符串数组会导致内核类型断言失败
+- 第五步配置预览由「源码文本」改为「可视化标签」：节点 / 策略组 / 规则 / 来源 / 高级配置分区呈现，支持切换「本次生成」与「现有配置」
+
+------
+
+> 20261205
+
 - XMC @4.5 · 兼容与预览增强版
 - 修复 FLClash 报错 `header[User-Agent] is not a slice`：proxy-provider 的 User-Agent 改为字符串数组（Mihomo / FLClash 的 Go 内核要求 `[]string`）
 - 第五步新增「预览配置」：只读查看「本次生成」与「订阅底稿」，不改动已生成内容

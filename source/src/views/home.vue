@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.5</span>
+          <span class="hero-badge">XMC@4.6</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -1369,11 +1369,11 @@
       </template>
     </el-dialog>
 
-    <!-- XMC@4.5 第五步配置预览：只读查看生成结果 / 导入的原始配置 -->
+    <!-- XMC@4.6 第五步配置预览：可视化标签，不展示源码 -->
     <el-dialog
       v-model="previewDialogVisible"
       class="preview-dialog"
-      width="920px"
+      width="960px"
       align-center
       title="配置预览"
     >
@@ -1383,10 +1383,110 @@
           <el-radio-button value="source">现有配置</el-radio-button>
         </el-radio-group>
         <span class="preview-hint">
-          现有配置 = 第一步导入的原始文件 / 订阅内容；只读预览，不会修改已生成的配置
+          现有配置 = 第一步导入的原始文件 / 订阅内容；按策略组、规则与来源可视化查看，只读
         </span>
       </div>
-      <pre class="preview-code">{{ getPreviewText() }}</pre>
+
+      <div v-if="previewData.error" class="pv-error">
+        {{ previewData.error }}
+        <pre>{{ getPreviewText() }}</pre>
+      </div>
+      <div v-else class="pv-body">
+        <div class="pv-stats">
+          <div class="pv-stat">
+            <b>{{ previewData.proxyCount }}</b><span>节点</span>
+          </div>
+          <div class="pv-stat">
+            <b>{{ previewData.groups.length }}</b><span>策略组</span>
+          </div>
+          <div class="pv-stat">
+            <b>{{ previewData.rules.length }}</b><span>分流规则</span>
+          </div>
+          <div class="pv-stat">
+            <b>{{ previewData.mode }}</b><span>模式</span>
+          </div>
+          <div class="pv-stat">
+            <b>{{ previewData.port }}</b><span>端口</span>
+          </div>
+        </div>
+
+        <div class="pv-section">
+          <div class="pv-sec-title">策略组（客户端显示顺序）</div>
+          <div v-if="!previewData.groups.length" class="pv-empty">未发现策略组</div>
+          <div
+            v-for="(g, i) in previewData.groups"
+            :key="g.name + '-' + i"
+            class="pv-group"
+          >
+            <div class="pv-g-head">
+              <span class="pv-g-index">{{ i + 1 }}</span>
+              <span class="pv-g-name">{{ g.name }}</span>
+              <span class="pv-g-type">{{ groupTypeLabel(g.type) }}</span>
+              <span class="pv-g-count">{{ g.members.length }} 个成员</span>
+            </div>
+            <div class="pv-g-members">
+              <span v-for="m in g.members.slice(0, 8)" :key="m" class="pv-tag">
+                {{ m }}
+              </span>
+              <span v-if="g.members.length > 8" class="pv-tag pv-more">
+                …另 {{ g.members.length - 8 }} 个
+              </span>
+              <span v-if="!g.members.length" class="pv-empty">（无成员）</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pv-section" v-if="previewData.rules.length">
+          <div class="pv-sec-title">分流规则</div>
+          <div class="pv-rules">
+            <span
+              v-for="(r, i) in previewData.rules"
+              :key="i"
+              class="pv-rule"
+              >{{ r }}</span
+            >
+          </div>
+        </div>
+
+        <div class="pv-two">
+          <div class="pv-section" v-if="previewData.proxyProviders.length">
+            <div class="pv-sec-title">节点来源</div>
+            <div class="pv-sources">
+              <div
+                v-for="p in previewData.proxyProviders"
+                :key="p.name"
+                class="pv-source"
+              >
+                <b>{{ p.name }}</b>
+                <span>{{ p.type }}</span>
+                <span>{{ p.interval }}s</span>
+              </div>
+            </div>
+          </div>
+          <div class="pv-section" v-if="previewData.ruleProviders.length">
+            <div class="pv-sec-title">规则集来源</div>
+            <div class="pv-sources">
+              <div
+                v-for="p in previewData.ruleProviders"
+                :key="p.name"
+                class="pv-source"
+              >
+                <b>{{ p.name }}</b>
+                <span>{{ p.behavior }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pv-section" v-if="previewData.advanced">
+          <div class="pv-sec-title">高级配置</div>
+          <div class="pv-advanced">
+            <span v-for="(v, k) in previewData.advanced" :key="k" class="pv-tag">
+              {{ k }}：{{ v }}
+            </span>
+          </div>
+        </div>
+      </div>
       <template #footer>
         <el-button @click="previewDialogVisible = false">关闭</el-button>
       </template>
@@ -1404,6 +1504,7 @@ import "codemirror/mode/yaml/yaml.js";
 import "codemirror/theme/dracula.css";
 import "codemirror/addon/display/autorefresh";
 import Clipboard from "clipboard";
+import yaml from "js-yaml";
 import {
   reactive,
   ref,
@@ -2738,13 +2839,90 @@ export default {
     };
     let onDragEnd = () => resetDrag();
 
-    /* 第五步配置预览：生成结果 / 导入的原始配置 */
+    /* 第五步配置预览：生成结果 / 导入的原始配置（可视化标签，不展示源码） */
     let getPreviewText = () => {
       if (dataModel.previewTab === "source") {
         return dataModel.resourceValue || "（暂无导入的原始配置）";
       }
       return dataModel.yamlCode || "（暂无生成的配置，请先点击生成）";
     };
+    let groupTypeLabel = (t) => {
+      const hit = GROUP_TYPES.find((g) => g.type === t);
+      return hit ? hit.label : t || "select";
+    };
+    let previewData = computed(() => {
+      const text = getPreviewText();
+      if (!text || text.indexOf("（暂无") === 0) {
+        return { error: text || "暂无配置内容" };
+      }
+      let cfg = null;
+      try {
+        const trimmed = text.trim();
+        cfg =
+          trimmed[0] === "{" || trimmed[0] === "["
+            ? JSON.parse(trimmed)
+            : yaml.load(trimmed);
+      } catch (e) {
+        return { error: "配置解析失败：" + (e.message || e) };
+      }
+      if (!cfg || typeof cfg !== "object") {
+        return { error: "配置内容不是有效的映射结构" };
+      }
+      const groups = Array.isArray(cfg["proxy-groups"])
+        ? cfg["proxy-groups"].map((g) => ({
+            name: g && g.name ? g.name : "(未命名)",
+            type: g && g.type ? g.type : "select",
+            members: g && Array.isArray(g.proxies) ? g.proxies : [],
+          }))
+        : [];
+      const rules = Array.isArray(cfg.rules)
+        ? cfg.rules.map((r) => (typeof r === "string" ? r : String(r)))
+        : [];
+      const asEntries = (obj) =>
+        obj && typeof obj === "object" && !Array.isArray(obj)
+          ? Object.entries(obj)
+          : [];
+      const proxyProviders = asEntries(cfg["proxy-providers"]).map(
+        ([name, p]) => ({
+          name,
+          type: (p && p.type) || "http",
+          interval: p && p.interval !== undefined ? p.interval : "-",
+        })
+      );
+      const ruleProviders = asEntries(cfg["rule-providers"]).map(
+        ([name, p]) => ({
+          name,
+          behavior: (p && p.behavior) || "domain",
+        })
+      );
+      const advanced = {};
+      const advMap = [
+        ["mixed-port", "混合端口"],
+        ["mode", "模式"],
+        ["allow-lan", "局域网"],
+        ["external-controller", "外部控制"],
+        ["secret", "密钥"],
+      ];
+      advMap.forEach(([key, label]) => {
+        if (cfg[key] !== undefined && cfg[key] !== "")
+          advanced[label] = String(cfg[key]);
+      });
+      if (cfg.dns && cfg.dns.nameserver) {
+        const ns = cfg.dns.nameserver;
+        advanced["DNS"] = Array.isArray(ns) ? ns.join(", ") : String(ns);
+      }
+      return {
+        error: "",
+        proxyCount: Array.isArray(cfg.proxies) ? cfg.proxies.length : 0,
+        groups,
+        rules,
+        proxyProviders,
+        ruleProviders,
+        mode: cfg.mode || "-",
+        port: cfg["mixed-port"] || cfg.port || "-",
+        advanced,
+      };
+    });
 
     // 节点名自定义：改名后同步所有分组引用
     let applyNodeRename = (index) => {
@@ -3293,6 +3471,8 @@ export default {
       onDrop,
       onDragEnd,
       getPreviewText,
+      groupTypeLabel,
+      previewData,
       applyNodeRename,
       goStep,
       toggleCheck,
@@ -5793,7 +5973,7 @@ export default {
   }
 }
 
-/* ===== 第五步：配置预览弹窗 ===== */
+/* ===== 第五步：配置预览弹窗（可视化标签） ===== */
 .preview-dialog {
   .el-dialog__body {
     padding-top: 8px;
@@ -5804,26 +5984,193 @@ export default {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 12px;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
   }
   .preview-hint {
     font-size: 12px;
     color: #64748b;
   }
-  .preview-code {
-    margin: 0;
+  .pv-error {
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: #fff7ed;
+    color: #b45309;
+    font-size: 13px;
+    line-height: 1.6;
+    pre {
+      margin: 10px 0 0;
+      max-height: 40vh;
+      overflow: auto;
+      font-size: 11.5px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+  }
+  .pv-body {
     max-height: 62vh;
     overflow: auto;
-    padding: 16px 18px;
+    padding-right: 6px;
+  }
+  .pv-stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .pv-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 8px;
     border: 1px solid #e8edf7;
     border-radius: 12px;
+    background: linear-gradient(135deg, #f7f9ff, #fff);
+    b {
+      font-size: 18px;
+      color: #4f46e5;
+    }
+    span {
+      font-size: 11.5px;
+      color: #64748b;
+    }
+  }
+  .pv-section {
+    margin-bottom: 18px;
+    padding: 14px 16px;
+    border: 1px solid #e8edf7;
+    border-radius: 12px;
+    background: #fff;
+  }
+  .pv-sec-title {
+    margin-bottom: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+  }
+  .pv-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .pv-group {
+    padding: 10px 12px;
+    border-radius: 10px;
     background: #fbfcff;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12.5px;
-    line-height: 1.65;
+    border: 1px solid #f1f5fb;
+    & + .pv-group {
+      margin-top: 8px;
+    }
+  }
+  .pv-g-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .pv-g-index {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    line-height: 22px;
+    text-align: center;
+    border-radius: 7px;
+    background: #eef2ff;
+    color: #4f46e5;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .pv-g-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 700;
     color: #334155;
-    white-space: pre;
-    tab-size: 2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pv-g-type,
+  .pv-g-count {
+    flex: none;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .pv-g-type {
+    background: #eef2ff;
+    color: #4338ca;
+  }
+  .pv-g-count {
+    background: #f1f5f9;
+    color: #64748b;
+  }
+  .pv-g-members {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pv-tag {
+    display: inline-block;
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid #dbe3f5;
+    background: #fff;
+    color: #475569;
+    font-size: 11.5px;
+  }
+  .pv-more {
+    border-style: dashed;
+    color: #4f46e5;
+  }
+  .pv-empty {
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  .pv-rules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pv-rule {
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: #f5f7ff;
+    color: #4338ca;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .pv-sources {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pv-source {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: #fbfcff;
+    border: 1px solid #f1f5fb;
+    font-size: 12px;
+    color: #64748b;
+    b {
+      flex: 1 1 auto;
+      color: #334155;
+    }
+  }
+  .pv-advanced {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 }
 </style>

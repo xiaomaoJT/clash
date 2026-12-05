@@ -466,11 +466,13 @@ export const buildProxyProviders = (subUrl, opts = {}) => {
   const makeOverride = (flag) => {
     const ov = {};
     if (addFlag && flag) ov["additional-prefix"] = flag + " ";
+    // Mihomo / FLClash 的 override.proxy-name 是对象数组 [{pattern, target}]，
+    // 不是扁平字符串数组；否则 Go 内核解析时会类型断言失败。
     const rules = [];
-    if (nodeDel) rules.push(nodeDel, "");
+    if (nodeDel) rules.push({ pattern: nodeDel, target: "" });
     if (nodeReplace && nodeReplace.indexOf("=>") !== -1) {
       const [pattern, target] = nodeReplace.split("=>").map((s) => s.trim());
-      if (pattern) rules.push(pattern, target || "");
+      if (pattern) rules.push({ pattern, target: target || "" });
     }
     if (rules.length) ov["proxy-name"] = rules;
     return ov;
@@ -499,7 +501,7 @@ export const buildProxyProviders = (subUrl, opts = {}) => {
     url: subUrl,
     path: "./providers/all.yaml",
     interval,
-    header: { "User-Agent": userAgent },
+    header: { "User-Agent": [userAgent] },
     "exclude-filter":
       "(剩余|流量|套餐|到期|重置|过期|线路|Bandwidth|Expire|Traffic)",
     "health-check": {

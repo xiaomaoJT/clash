@@ -12,9 +12,9 @@
 
 用于 XiaoMao_Clash 自定义配置生成。
 
-**当前版本：XMC@4.5 · 兼容与预览增强版** · 更新于 2026 年 12 月 05 日
+**当前版本：XMC@4.6 · FLClash 兼容修正版** · 更新于 2026 年 12 月 05 日
 
-![XMC@4.5 更新概览与功能全景](./docs/update-overview.png)
+![XMC@4.6 更新概览与功能全景](./docs/update-overview.png)
 
 > 静态快照 / 在线更新双模式 · Cloudflare Workers 订阅中转 · 节点过滤与规则补丁免脚本
 
@@ -73,7 +73,7 @@ XMC@4.2 用「双模式 + Workers 中转」一次性解决：生成器产出带 
 | ⚙️ **高级网络配置** | 端口 / 允许局域网 / 模式 / 外部控制 / Secret、DNS nameserver 与 fake-ip-filter、TUN 与 Sniffer 均可覆盖；每项附带中文说明，label 不再换行 |
 | 📝 **书写格式与链接解析** | 生成时可选 Clash / FLClash（行内 flow）格式；第一步支持粘贴订阅链接直接解析 |
 | 🧩 **节点过滤与规则补丁（XMC@4.3）** | 不用写脚本：按节点名关键词/正则「仅保留 / 排除」，静态模式裁剪节点列表、在线模式并入 provider 过滤条件；自定义规则每行一条，可插入规则集前 / GEOIP 前 / MATCH 前 / 最前 / 最后 |
-| 🖱️ **交互优化** | 策略组拖动排序（边缘自动滚动）、步骤条可点可回退、亮色 UI、节点名自定义；教程弹窗重做；4.4 统一控件规格；4.5 第五步新增配置预览（本次生成 / 订阅底稿） |
+| 🖱️ **交互优化** | 策略组拖动排序（边缘自动滚动）、步骤条可点可回退、亮色 UI、节点名自定义；4.4 统一控件规格；4.6 配置预览改为可视化标签（策略组 / 规则 / 来源 / 高级配置），不展示源码 |
 
 ---
 
@@ -194,9 +194,9 @@ npm run build
 
 A config generator for XiaoMao_Clash.
 
-**Current version: XMC@4.5 · Compatibility & Preview Edition** · Updated 2026-12-05
+**Current version: XMC@4.6 · FLClash Compatibility Fix** · Updated 2026-12-05
 
-![XMC@4.5 update overview](./docs/update-overview.png)
+![XMC@4.6 update overview](./docs/update-overview.png)
 
 > Static snapshot / online update dual modes · Cloudflare Workers subscription relay · Node filtering and rule patches without scripts
 
@@ -255,7 +255,7 @@ XMC@4.2 solves all of it with **dual modes + a Workers relay**: the generator em
 | ⚙️ **Advanced network options** | Port / LAN / mode / external controller / secret, DNS nameserver & fake-ip-filter, TUN and Sniffer are all overridable, each with a Chinese description and non-wrapping labels |
 | 📝 **Output format & link parsing** | Choose Clash / FLClash (inline flow) at generation time; paste a subscription URL in step 1 for direct parsing |
 | 🧩 **Node filter & rule patches (XMC@4.3)** | No scripting needed: keep/exclude nodes by keyword or regex — static mode trims the node list, online mode merges into provider filters; custom rules one per line, insertable before rule sets / GEOIP / MATCH / top / bottom |
-| 🖱️ **UX improvements** | Drag-and-drop policy group ordering with edge auto-scroll, clickable steps, light-theme UI, custom node naming; 4.4 unified control styles; 4.5 adds read-only config preview (generated / imported source) on the result page |
+| 🖱️ **UX improvements** | Drag-and-drop policy group ordering with edge auto-scroll, clickable steps, light-theme UI, custom node naming; 4.4 unified control styles; 4.6 turns the config preview into visual tags (groups / rules / sources / advanced) instead of raw YAML |
 
 ---
 
