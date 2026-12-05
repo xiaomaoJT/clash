@@ -1,28 +1,93 @@
 /**
- * XiaoMao Clash 配置模型（XMC@3.0）
+ * XiaoMao Clash 配置模型（XMC@4.0 双模式）
  *
- * 目标格式：与 "订阅为底稿 + 自定义策略" 的静态版配置一致
- *  - 底稿：保留上传订阅自身的 dns / hosts / experimental / cfw-* 等顶层配置
- *  - 策略组：🌏S.全球策略 / 🎲S.手动选择 / 🏳️‍🌈U.全部节点 置顶，
- *            🦉S.GitHub服务 / 🌈S.谷歌服务 紧随，地区 url-test 组在后
- *  - 规则源：9 个规则集，默认 cdn.jsdmirror.com 镜像，支持自定义前缀
+ * 两种生成模式：
+ *  - static 静态快照：节点展开进 proxies，前端做重命名/加国旗/地区分组（老用法）
+ *  - online 在线更新：节点由 proxy-providers 运行时拉取，重命名/分组迁移到 override/filter
+ *
+ * 顶层保持「订阅为底稿 + 自定义策略」结构：dns/hosts/experimental 等沿用订阅值。
  */
 
 // 信息占位节点（剩余流量 / 套餐到期 / 过滤线路等），不参与地区分组与自动测速
 export const INFO_NODE_RE =
   /(剩余|流量|套餐|到期|重置|过期|时间|过滤|线路|Bandwidth|Expire|Traffic|expire|traffic)/i;
 
-// 地区策略定义：strategy 与 home.vue 的 checkProxyList 对应，key 为节点数组字段
+// 地区策略定义：static 模式用 key 取节点数组，online 模式用 filter 匹配 provider
 export const REGION_DEFS = [
-  { strategy: "香港策略", flag: "🇭🇰", key: "hk_node", accent: "hk" },
-  { strategy: "台湾策略", flag: "🇨🇳", key: "tw_node", accent: "tw" },
-  { strategy: "新加坡策略", flag: "🇸🇬", key: "sg_node", accent: "sg" },
-  { strategy: "美国策略", flag: "🇺🇸", key: "us_node", accent: "us" },
-  { strategy: "日本策略", flag: "🇯🇵", key: "jp_node", accent: "jp" },
-  { strategy: "英国策略", flag: "🇬🇧", key: "uk_node", accent: "uk" },
-  { strategy: "韩国策略", flag: "🇰🇷", key: "kr_node", accent: "kr" },
-  { strategy: "大陆策略", flag: "🇨🇳", key: "cn_node", accent: "cn" },
-  { strategy: "其他策略", flag: "🏁", key: "other_node", accent: "other" },
+  {
+    strategy: "香港策略",
+    flag: "🇭🇰",
+    key: "hk_node",
+    accent: "hk",
+    filter: "(香港|HK|HongKong|🇭🇰)",
+    exclude: "(剩余|流量|套餐|到期)",
+  },
+  {
+    strategy: "台湾策略",
+    flag: "🇨🇳",
+    key: "tw_node",
+    accent: "tw",
+    filter: "(台湾|Taiwan|TW|🇨🇳.*台)",
+    exclude: "(剩余|流量|套餐|到期)",
+  },
+  {
+    strategy: "新加坡策略",
+    flag: "🇸🇬",
+    key: "sg_node",
+    accent: "sg",
+    filter: "(新加坡|SG|Singapore|🇸🇬)",
+    exclude: "(剩余|流量|套餐|到期)",
+  },
+  {
+    strategy: "美国策略",
+    flag: "🇺🇸",
+    key: "us_node",
+    accent: "us",
+    filter: "(美国|US|UnitedStates|洛杉矶|🇺🇸)",
+    exclude: "(剩余|流量|套餐|到期)",
+  },
+  {
+    strategy: "日本策略",
+    flag: "🇯🇵",
+    key: "jp_node",
+    accent: "jp",
+    filter: "(日本|JP|Japan|🇯🇵)",
+    exclude: "(剩余|流量|套餐|到期)",
+  },
+  {
+    strategy: "英国策略",
+    flag: "🇬🇧",
+    key: "uk_node",
+    accent: "uk",
+    filter: "(英国|UK|UnitedKingdom|伦敦|🇬🇧)",
+    exclude: "(剩余|流量|套餐|到期)",
+  },
+  {
+    strategy: "韩国策略",
+    flag: "🇰🇷",
+    key: "kr_node",
+    accent: "kr",
+    filter: "(韩国|KR|Korea|首尔|🇰🇷)",
+    exclude: "(剩余|流量|套餐|到期)",
+  },
+  {
+    strategy: "大陆策略",
+    flag: "🇨🇳",
+    key: "cn_node",
+    accent: "cn",
+    filter: "(大陆|国内|CN|China|🇨🇳)",
+    exclude: "(剩余|流量|套餐|到期)",
+  },
+  {
+    strategy: "其他策略",
+    flag: "🏁",
+    key: "other_node",
+    accent: "other",
+    // 其他 = 排除已知地区 + 信息节点
+    filter: "",
+    exclude:
+      "(剩余|流量|套餐|到期|香港|HK|台湾|Taiwan|新加坡|SG|美国|US|日本|JP|英国|UK|韩国|KR|大陆|国内|CN)",
+  },
 ];
 
 // 9 个规则集：gh 为 "用户/仓库@分支/路径" 形式，可拼接 CDN 或 raw 直链
@@ -31,47 +96,74 @@ export const RULE_SETS = [
     name: "ShuntCorrection",
     behavior: "classical",
     gh: "xiaomaoJT/QxScript@main/filter/ShuntCorrection.yaml",
+    label: "规则修正(ShuntCorrection)",
+    defaultTarget: "DIRECT",
   },
   {
     name: "Direct",
     behavior: "domain",
     gh: "Loyalsoldier/clash-rules@release/direct.txt",
+    label: "直连(Direct)",
+    defaultTarget: "DIRECT",
   },
   {
     name: "AdvertisingLite",
     behavior: "domain",
     gh: "blackmatrix7/ios_rule_script@master/rule/Clash/AdvertisingLite/AdvertisingLite_Classical.yaml",
+    label: "广告拦截(AdvertisingLite)",
+    defaultTarget: "REJECT",
   },
   {
     name: "Hijacking",
     behavior: "domain",
     gh: "blackmatrix7/ios_rule_script@master/rule/Clash/Hijacking/Hijacking.yaml",
+    label: "防劫持(Hijacking)",
+    defaultTarget: "REJECT",
   },
   {
     name: "Privacy",
     behavior: "domain",
     gh: "blackmatrix7/ios_rule_script@master/rule/Clash/Privacy/Privacy_Classical.yaml",
+    label: "隐私防护(Privacy)",
+    defaultTarget: "REJECT",
   },
   {
     name: "GitHub",
     behavior: "domain",
     gh: "blackmatrix7/ios_rule_script@master/rule/Clash/GitHub/GitHub.yaml",
+    label: "GitHub服务(GitHub)",
+    defaultTarget: "🦉S.GitHub服务",
   },
   {
     name: "Google",
     behavior: "domain",
     gh: "blackmatrix7/ios_rule_script@master/rule/Clash/Google/Google.yaml",
+    label: "谷歌服务(Google)",
+    defaultTarget: "🌈S.谷歌服务",
   },
   {
     name: "Streaming",
     behavior: "domain",
     gh: "blackmatrix7/ios_rule_script@master/rule/Clash/GlobalMedia/GlobalMedia_Classical.yaml",
+    label: "国外流媒体(Streaming)",
+    defaultTarget: "🌏S.全球策略",
   },
   {
     name: "Global",
     behavior: "domain",
     gh: "blackmatrix7/ios_rule_script@master/rule/Clash/Global/Global_Classical.yaml",
+    label: "国外网络服务(Global)",
+    defaultTarget: "🌏S.全球策略",
   },
+];
+
+// 策略组类型（页面可选 + 生成器消费）
+export const GROUP_TYPES = [
+  { type: "select", label: "手动选择", hint: "用户自行点选" },
+  { type: "url-test", label: "自动测速", hint: "选最低延迟" },
+  { type: "fallback", label: "故障转移", hint: "主节点失效切备用" },
+  { type: "load-balance", label: "负载均衡", hint: "多节点轮询" },
+  { type: "relay", label: "链式代理", hint: "多节点串联" },
 ];
 
 // 兜底基础配置（订阅缺少 dns 等字段时使用，字段会被订阅值覆盖）
@@ -123,9 +215,10 @@ export const DEFAULT_BASE = {
 
 /**
  * 以订阅为底稿构建基础配置：保留 dns/hosts/experimental/cfw-* 等，
- * 仅剔除 proxies / proxy-groups / rules / rule-providers 四段。
+ * 仅剔除节点 / 策略组 / 规则 / 规则源四段。
+ * keepProviders=true 时保留订阅自带 proxy-providers（在线模式）。
  */
-export const buildBaseConfig = (subDoc) => {
+export const buildBaseConfig = (subDoc, keepProviders = false) => {
   const base = JSON.parse(JSON.stringify(DEFAULT_BASE));
   if (subDoc && typeof subDoc === "object") {
     const doc = JSON.parse(JSON.stringify(subDoc));
@@ -133,7 +226,7 @@ export const buildBaseConfig = (subDoc) => {
     delete doc["proxy-groups"];
     delete doc.rules;
     delete doc["rule-providers"];
-    delete doc["proxy-providers"];
+    if (!keepProviders) delete doc["proxy-providers"];
     Object.assign(base, doc);
   }
   base.mode = "rule";
@@ -144,13 +237,18 @@ export const buildBaseConfig = (subDoc) => {
 /**
  * 根据规则源类型生成 rule-providers。
  * mode: "jsdmirror"(默认) | "jsdelivr" | "github" | "custom"
+ * enabled: 可选，规则集名称数组，用于页面勾选控制
  */
-export const buildRuleProviders = (mode = "jsdmirror", customPrefix = "") => {
+export const buildRuleProviders = (
+  mode = "jsdmirror",
+  customPrefix = "",
+  enabled = null
+) => {
   const providers = {};
   RULE_SETS.forEach((rs) => {
+    if (Array.isArray(enabled) && enabled.indexOf(rs.name) === -1) return;
     let url = "";
     if (mode === "github") {
-      // user/repo@branch/path -> raw 直链
       const m = rs.gh.match(/^([^/]+)\/([^@]+)@([^/]+)\/(.+)$/);
       url = `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}/${m[4]}`;
     } else {
@@ -164,7 +262,7 @@ export const buildRuleProviders = (mode = "jsdmirror", customPrefix = "") => {
     providers[rs.name] = {
       type: "http",
       behavior: rs.behavior,
-      url: url,
+      url,
       path: `./ruleset/${rs.name}.yaml`,
       interval: 216000,
     };
@@ -173,12 +271,142 @@ export const buildRuleProviders = (mode = "jsdmirror", customPrefix = "") => {
 };
 
 /**
- * 构建固定策略组（全球/手动/全部置顶，GitHub/谷歌服务紧随）。
- * regionNames: 地区组名数组（如 ["🇭🇰U.香港策略", ...]）
- * nodeNames:   全部真实节点名（不含信息节点）→ 全部节点 url-test
- * manualNames: 手动选择候选（真实节点 + 信息节点）
+ * 构建静态模式固定策略组（全球/手动/全部置顶，GitHub/谷歌服务紧随）。
  */
-export const buildFixedGroups = (regionNames, nodeNames, manualNames) => {
+export const buildFixedGroups = (regionNames, nodeNames, manualNames) => [
+  {
+    name: "🌏S.全球策略",
+    type: "select",
+    proxies: [
+      "DIRECT",
+      "🏳️‍🌈U.全部节点",
+      ...regionNames,
+      "🎲S.手动选择",
+      "REJECT",
+    ],
+  },
+  {
+    name: "🎲S.手动选择",
+    type: "select",
+    proxies: ["DIRECT", ...manualNames, "REJECT"],
+  },
+  {
+    name: "🏳️‍🌈U.全部节点",
+    type: "url-test",
+    proxies: [...nodeNames],
+    url: "http://captive.apple.com/",
+    interval: 216000,
+  },
+  {
+    name: "🦉S.GitHub服务",
+    type: "select",
+    proxies: [
+      ...regionNames,
+      "DIRECT",
+      "🌏S.全球策略",
+      "🏳️‍🌈U.全部节点",
+      "🎲S.手动选择",
+      "REJECT",
+    ],
+  },
+  {
+    name: "🌈S.谷歌服务",
+    type: "select",
+    proxies: [
+      "🌏S.全球策略",
+      ...regionNames,
+      "🏳️‍🌈U.全部节点",
+      "🎲S.手动选择",
+      "DIRECT",
+      "REJECT",
+    ],
+  },
+];
+
+/**
+ * 构建在线更新模式的 proxy-providers。
+ * 每个地区一个 provider + 一个 all provider（供手动选择/全部节点使用）。
+ * 重命名/加国旗迁移到 override，信息节点由 exclude-filter 排除。
+ */
+export const buildProxyProviders = (subUrl, opts = {}) => {
+  if (!subUrl) return {};
+  const {
+    userAgent = "clash-verge/v1.7.7",
+    interval = 3600,
+    healthUrl = "http://captive.apple.com/",
+    healthInterval = 600,
+    nodeDel = "",
+    nodeReplace = "",
+    addFlag = true,
+  } = opts;
+  const providers = {};
+  const makeOverride = (flag) => {
+    const ov = {};
+    if (addFlag && flag) ov["additional-prefix"] = flag + " ";
+    const rules = [];
+    if (nodeDel) rules.push(nodeDel, "");
+    if (nodeReplace && nodeReplace.indexOf("=>") !== -1) {
+      const [pattern, target] = nodeReplace.split("=>").map((s) => s.trim());
+      if (pattern) rules.push(pattern, target || "");
+    }
+    if (rules.length) ov["proxy-name"] = rules;
+    return ov;
+  };
+  REGION_DEFS.forEach((def) => {
+    const p = {
+      type: "http",
+      url: subUrl,
+      path: `./providers/${def.key}.yaml`,
+      interval,
+      header: { "User-Agent": userAgent },
+      "exclude-filter": def.exclude,
+      "health-check": {
+        enable: true,
+        url: healthUrl,
+        interval: healthInterval,
+      },
+      override: makeOverride(def.flag),
+    };
+    if (def.filter) p.filter = def.filter;
+    providers[def.key] = p;
+  });
+  providers.all = {
+    type: "http",
+    url: subUrl,
+    path: "./providers/all.yaml",
+    interval,
+    header: { "User-Agent": userAgent },
+    "exclude-filter":
+      "(剩余|流量|套餐|到期|重置|过期|线路|Bandwidth|Expire|Traffic)",
+    "health-check": {
+      enable: true,
+      url: healthUrl,
+      interval: healthInterval,
+    },
+    override: makeOverride(""),
+  };
+  return providers;
+};
+
+/**
+ * 在线模式策略组：地区组 use 对应 provider，select 组引用组名。
+ * regionNames 为地区组名数组（如 ["🇭🇰U.香港策略"]）。
+ * opts.regionTypes 可覆盖各地区组类型（fallback / load-balance 等）。
+ */
+export const buildOnlineGroups = (regionNames, opts = {}) => {
+  const {
+    allUse = ["all"],
+    healthUrl = "http://captive.apple.com/",
+    interval = 216000,
+    tolerance = 100,
+    timeout = 5000,
+    regionTypes = {},
+  } = opts;
+  const testGroup = (name, use, type = "url-test") => {
+    const g = { name, type, use, url: healthUrl, interval, timeout };
+    if (type === "url-test" || type === "fallback") g.tolerance = tolerance;
+    return g;
+  };
   const groups = [
     {
       name: "🌏S.全球策略",
@@ -191,18 +419,8 @@ export const buildFixedGroups = (regionNames, nodeNames, manualNames) => {
         "REJECT",
       ],
     },
-    {
-      name: "🎲S.手动选择",
-      type: "select",
-      proxies: ["DIRECT", ...manualNames, "REJECT"],
-    },
-    {
-      name: "🏳️‍🌈U.全部节点",
-      type: "url-test",
-      proxies: [...nodeNames],
-      url: "http://captive.apple.com/",
-      interval: 216000,
-    },
+    { name: "🎲S.手动选择", type: "select", use: allUse },
+    testGroup("🏳️‍🌈U.全部节点", allUse),
     {
       name: "🦉S.GitHub服务",
       type: "select",
@@ -228,20 +446,83 @@ export const buildFixedGroups = (regionNames, nodeNames, manualNames) => {
       ],
     },
   ];
-  return groups;
+  const regionGroups = regionNames.map((gname) => {
+    const def = REGION_DEFS.find((r) => gname.indexOf(r.flag + "U.") === 0);
+    const key = def ? def.key : "all";
+    return testGroup(gname, [key], regionTypes[gname] || "url-test");
+  });
+  return groups.concat(regionGroups);
 };
 
-// 默认规则（与 9 个规则集 + 分流目标对应）
-export const buildRules = () => [
-  "RULE-SET,ShuntCorrection,DIRECT",
-  "RULE-SET,Direct,DIRECT",
-  "RULE-SET,AdvertisingLite,REJECT",
-  "RULE-SET,Hijacking,REJECT",
-  "RULE-SET,Privacy,REJECT",
-  "RULE-SET,GitHub,🦉S.GitHub服务",
-  "RULE-SET,Google,🌈S.谷歌服务",
-  "RULE-SET,Streaming,🌏S.全球策略",
-  "RULE-SET,Global,🌏S.全球策略",
-  "GEOIP,CN,DIRECT",
-  "MATCH,🌏S.全球策略",
-];
+/**
+ * 构建规则：静态/在线通用，目标组可绑定。
+ * targets: { RuleName: "策略组名" }，缺省用 RULE_SETS.defaultTarget。
+ * enabled: 启用的规则集名称数组，缺省全部。
+ */
+export const buildRules = (opts = {}) => {
+  const {
+    targets = {},
+    enabled = null,
+    geoTarget = "DIRECT",
+    finalTarget = "🌏S.全球策略",
+  } = opts;
+  const lines = [];
+  RULE_SETS.forEach((rs) => {
+    if (Array.isArray(enabled) && enabled.indexOf(rs.name) === -1) return;
+    lines.push(`RULE-SET,${rs.name},${targets[rs.name] || rs.defaultTarget}`);
+  });
+  lines.push(`GEOIP,CN,${geoTarget}`);
+  lines.push(`MATCH,${finalTarget}`);
+  return lines;
+};
+
+/**
+ * 高级配置覆盖：以订阅底稿为默认值，仅覆盖用户显式编辑过的字段。
+ */
+export const applyAdvanced = (base, adv = {}) => {
+  const out = JSON.parse(JSON.stringify(base));
+  const portFields = [
+    "mixed-port",
+    "port",
+    "socks-port",
+    "redir-port",
+    "allow-lan",
+    "bind-address",
+    "mode",
+    "log-level",
+    "external-controller",
+    "secret",
+  ];
+  portFields.forEach((k) => {
+    if (adv[k] !== undefined && adv[k] !== "") out[k] = adv[k];
+  });
+  if (adv.dns && typeof adv.dns === "object") {
+    const dns = Object.assign({}, out.dns || {});
+    Object.entries(adv.dns).forEach(([k, v]) => {
+      if (v === "" || v === undefined || v === null) return;
+      if (
+        (k === "nameserver" || k === "fallback" || k === "fake-ip-filter") &&
+        typeof v === "string"
+      ) {
+        const arr = v
+          .split(/[,，]/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (arr.length) dns[k] = arr;
+      } else {
+        dns[k] = v;
+      }
+    });
+    out.dns = dns;
+  }
+  ["tun", "sniffer", "experimental"].forEach((k) => {
+    if (adv[k] && typeof adv[k] === "object") {
+      const merged = Object.assign({}, out[k] || {}, adv[k]);
+      // 仅含 enable:false 且原来没有该段时，不输出空段
+      const keys = Object.keys(merged).filter((x) => x !== "enable");
+      if (merged.enable || keys.length) out[k] = merged;
+      else delete out[k];
+    }
+  });
+  return out;
+};

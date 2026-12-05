@@ -10,6 +10,21 @@
 
 
 
+> 20261205
+
+- XMC @4.0 · 订阅身份回归版
+- 新增「静态快照 / 在线更新」双模式：在线模式节点由 proxy-providers 运行时拉取，机场增删节点自动同步，一次生成长期可用
+- 新增 Cloudflare Workers 订阅中转服务（workers/）：配置以订阅 URL 加入客户端获得「同步」按钮，透传机场 subscription-userinfo 响应头恢复流量 / 到期显示，机场地址只存 KV 不暴露
+- 节点重命名 / 加国旗 / 地区分组迁移到 provider 的 override.additional-prefix / proxy-name 与 filter / exclude-filter
+- 修复策略组「移除后无法加回」：已移除组改为响应式并可一键恢复
+- 策略组类型扩展：fallback 故障转移、load-balance 负载均衡、relay 链式代理、ssid 场景切换；测速地址 / 间隔 / 容差 / 超时可配置
+- 规则集支持单独启停，每条 RULE-SET 的目标策略组可下拉绑定
+- 新增高级配置面板：端口 / 局域网 / 模式 / 外部控制 / Secret、DNS nameserver 与 fake-ip-filter、TUN 与 Sniffer
+- node-ipc 9.2.6 → 9.2.10，engines 支持至 Node 25
+- 文档资产归入 docs/：更新概览图置于 README 首页，撤掉旧教程 PNG
+
+
+
 > 20261006
 
 - XMC @2.2 · 2026 重构版

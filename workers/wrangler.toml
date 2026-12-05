@@ -1,0 +1,21 @@
+# Cloudflare Workers 部署配置
+# 用法：
+#   1. npm i -g wrangler && wrangler login
+#   2. wrangler kv namespace create CONFIGS  →  把 id 填入下方
+#   3. wrangler secret put ADMIN_TOKEN       →  设置一个管理令牌
+#   4. wrangler deploy
+# 详见 workers/README.md
+
+name = "xiaomao-clash-sub"
+main = "subscription.js"
+compatibility_date = "2025-06-01"
+
+# 配置存储：存放生成的 YAML + 机场订阅地址
+[[kv_namespaces]]
+binding = "CONFIGS"
+id = "请替换为你的 KV namespace ID"
+preview_id = "请替换为你的预览 KV namespace ID"
+
+# ADMIN_TOKEN 用 wrangler secret put ADMIN_TOKEN 设置，不要写在这里
+# [vars]
+# ADMIN_TOKEN = "不要明文写"

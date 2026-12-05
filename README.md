@@ -1,18 +1,24 @@
 # xiaomao-clash
 
+<div align="center">
+
+**🇨🇳 [中文](#chinese) · 🇺🇸 [English](#english)**
+
+</div>
+
+<a id="chinese"></a>
+
+## 中文
+
 用于 XiaoMao_Clash 自定义配置生成。
 
-**当前版本：XMC@2.2 · 2026 重构版**
+**当前版本：XMC@4.0 · 订阅身份回归版** · 更新于 2026 年 12 月 05 日
 
-**最新更新时间：2026 年 10 月 06 日**
+![XMC@4.0 更新概览与功能全景](./docs/update-overview.png)
 
-[**更新日志**](https://github.com/xiaomaoJT/clash/blob/main/UPDATE.md)
+> 静态快照 / 在线更新双模式 · Cloudflare Workers 订阅中转 · 策略组与高级配置全面开放
 
-🖼️ [XMC@2.2 更新概览与功能图](./update-overview.png)
-
-------
-
-
+---
 
 ##### 🎟 XiaoMao频道 · 群组
 
@@ -30,44 +36,60 @@
 <img src=https://img.shields.io/badge/WeChat-小帽集团-green alt=github style="margin-bottom: 5px;" />
 </a>
 </div>
+
 ---
 
 #### 线上体验地址：[xiaomao-clash](https://static-mp-4c1955c1-4e3f-4ed7-9f2b-ea2165e28195.next.bspapp.com/xiaomao-clash/index.html#/)
 
-> 须知：因XMC所部署的为临时测试服务器，无法承受大规模的IP访问，若您访问时出现错误，请稍后再试或移步XiaoMaoJT/clash仓库中下载已生成的打包文件，解压后打开xiaomao-clash文件夹，使用浏览器（不支持低内核浏览器，若页面空白，请尝试使用chrome浏览器）访问index.html文件（或将index.html文件拖至浏览器标签栏）即可于本地电脑正常访问，此方式下支持离线访问。感谢您的支持与理解。
+> 须知：因 XMC 所部署的为临时测试服务器，无法承受大规模的 IP 访问，若访问时出现错误，请稍后再试或移步 XiaoMaoJT/clash 仓库中下载已生成的打包文件，解压后打开 xiaomao-clash 文件夹，使用浏览器（不支持低内核浏览器，若页面空白，请尝试使用 chrome 浏览器）访问 index.html 文件（或将 index.html 文件拖至浏览器标签栏）即可于本地电脑正常访问，此方式下支持离线访问。感谢您的支持与理解。
 
+---
 
+#### ✨ 为什么需要 XMC@4.0
 
-------
+早期生成的配置以「本地文件」导入客户端，于是**没有同步按钮、节点是静态快照、看不到流量与到期**——这不是三个 bug，而是一个根因：配置缺少「订阅身份」。
 
+- 同步按钮由**配置加入客户端的方式**决定：订阅 URL 才有，本地文件没有；
+- 流量数字来自机场订阅响应的 `subscription-userinfo` 头（upload / download / total / expire），**根本不在 YAML 里**；
+- 静态托管到 GitHub raw/Gist 只能解锁同步，响应头是 GitHub 的，流量依然空白。
 
+XMC@4.0 用「双模式 + Workers 中转」一次性解决：生成器产出带 `proxy-providers` 的配置，Worker 把它包装成真正的订阅地址，透传机场流量头。
 
-#### ✨ 2026 重构版 · 新特性（XMC@2.2）
+---
 
-- 🔗 **链接订阅直接解析**：第一步支持粘贴订阅链接（如机场 Clash 订阅），自动拉取并解析，无需再手动上传文件。
-- 📝 **书写格式弹窗可选**：生成配置时弹窗选择书写格式，支持 **Clash** 与 **FLClash**（XiaoMao_Clash_MoJie 行内 flow 格式）两种。
-- 🎨 **亮色 UI 全面重构**：去除首屏广告弹窗，重做使用教程按钮与各类操作按钮，整体更灵动、可读性更好。
-- 🧩 **节点名 / 策略顺序自定义**：节点命名规则、策略组排序均可在页面中自由配置。
-- 🖱️ **策略组拖动排序**：策略组顺序支持鼠标拖拽调整，所见即所得。
-- 🧭 **步骤条可点可回退**：步骤条支持点击切换步骤，最后一步也可回退修改。
-- ☁️ **分流 CDN 前缀可配置**：规则分流的 CDN 前缀默认 `cdn.jsdmirror.com`，支持页面内自定义修改。
-- 🧱 **兼容新格式**：兼容 XiaoMao_Clash 静态版，以及基于 `proxy-providers` 的在线更新格式。
+#### 🚀 XMC@4.0 核心能力
 
-------
+| 能力 | 说明 |
+|---|---|
+| 🔁 **静态快照 / 在线更新双模式** | 静态模式保留老用法（节点展开、前端改名/分组）；在线模式节点由 `proxy-providers` 运行时拉取，机场增删节点自动同步，一次生成长期可用 |
+| ☁️ **Cloudflare Workers 订阅中转** | 配置以订阅 URL 加入客户端 → 获得「同步」；Worker 透传 `subscription-userinfo` → 流量/到期正常显示。机场地址只存 KV，不暴露给客户端 |
+| 🛠️ **策略组修复与补齐** | 修复「移除后无法加回」；新增 fallback 故障转移、load-balance 负载均衡、relay 链式代理、ssid 场景切换；测速地址/间隔/容差/超时可配置 |
+| 🎯 **规则集勾选 + 目标绑定** | 9 个规则集可单独启停，每条 `RULE-SET` 的落点策略组可下拉选择；CDN 前缀默认 `cdn.jsdmirror.com`，支持自定义 |
+| ⚙️ **高级网络配置** | 端口 / 允许局域网 / 模式 / 外部控制 / Secret、DNS nameserver 与 fake-ip-filter、TUN 与 Sniffer 均可覆盖 |
+| 📝 **书写格式与链接解析** | 生成时可选 Clash / FLClash（行内 flow）格式；第一步支持粘贴订阅链接直接解析 |
+| 🖱️ **交互优化** | 策略组拖动排序、步骤条可点可回退、亮色 UI、节点名自定义 |
 
+---
 
+#### ☁️ 订阅中转部署（可选，用于恢复同步与流量显示）
 
-#### [⛱ 使用教程](https://github.com/xiaomaoJT/clash/tree/main/yaml)
+`workers/` 目录提供一个零依赖的 Cloudflare Worker：读取 KV 中的配置 YAML，拉取机场订阅并透传流量头，对客户端伪装成一个标准订阅源。详细步骤见 [`workers/README.md`](./workers/README.md)。
 
-![【帽教程】Clash配置教程](https://github.com/xiaomaoJT/clash/blob/main/【帽教程】Clash配置教程.png?raw=true)
+```bash
+npm i -g wrangler && wrangler login
+cd workers
+wrangler kv namespace create CONFIGS          # 把 id 填进 wrangler.toml
+wrangler secret put ADMIN_TOKEN               # 设置管理令牌
+wrangler deploy
+```
 
-------
+部署后把 `https://<你的worker>.workers.dev/<key>` 当作订阅地址加入客户端即可。
 
-
+---
 
 #### 🔧 源码与本地开发
 
-本仓库现已包含完整的 Vue 前端源码，可自行构建与二次开发。
+本仓库包含完整的 Vue 前端源码，可自行构建与二次开发。
 
 ```bash
 # 1. 安装依赖（首次或依赖变更时）
@@ -85,11 +107,21 @@ npm run build
 > **关于订阅链接解析的说明**
 > 机场订阅接口通常不返回跨域头（Access-Control-Allow-Origin），浏览器在「纯静态部署」场景下无法直接跨域拉取。
 > - 本地开发：`npm run serve` 已内置 `/sub-fetch` 代理，可直接解析；
-> - 纯静态部署：可在页面「高级设置」中填写自备的 CORS 代理前缀，或改用「上传配置文件」方式。
+> - 纯静态部署：可在页面「高级设置」中填写自备的 CORS 代理前缀，或改用「上传配置文件」方式；
+> - 想让配置获得订阅身份与流量显示：使用上节的 Workers 中转。
 
-------
+> Node 版本：`node-ipc` 已升级至 9.2.10（engines 支持到 Node 25），不再局限于 Node 19。
 
+---
 
+#### 📚 文档与模板
+
+- [更新日志](./docs/UPDATE.md)
+- [更新概览图](./docs/update-overview.png)
+- [配置模板与说明](./yaml/)
+- [Workers 部署文档](./workers/README.md)
+
+---
 
 #### 懒人配置：[🏖 **XiaoMao_Clash 配置 - 科学网**](https://raw.githubusercontent.com/xiaomaoJT/clash/main/yaml/Clash_XiaoMao.yaml)
 
@@ -107,8 +139,7 @@ npm run build
 
 #### 有问题请于此仓库提交 Issues。
 
-
-------
+---
 
 ##### 🎟 Github Stats
 
@@ -116,9 +147,7 @@ npm run build
 <img src="https://github-readme-stats.vercel.app/api?username=xiaomaoJT&show_icons=true&count_private=true&hide_border=true" align="center" style="height:180px;" />
 </div>
 
-
-
-------
+---
 
 ##### 🎟 Visitor Counter
 
@@ -126,9 +155,7 @@ npm run build
 <img src="https://komarev.com/ghpvc/?username=xiaomaoJT&&style=flat-square" align="center" />
 </div>
 
-
-
-------------
+---
 
 #### 🎟 ***声明***
 
@@ -139,3 +166,173 @@ npm run build
 - 本人对任何脚本引发的问题概不负责，包括但不限于由脚本错误引起的任何损失和损害。
 - 如果任何单位或个人认为此脚本可能涉嫌侵犯其权利，应及时通知并提供身份证明，所有权证明，我将在收到认证文件确认后删除此脚本。
 - 所有直接或间接使用、查看此脚本的人均应该仔细阅读此声明。本人保留随时更改或补充此声明的权利。一旦您使用或复制了此脚本，即视为您已接受此免责声明。
+
+---
+---
+
+<a id="english"></a>
+
+## English
+
+<div align="center">
+
+**🇨🇳 [中文](#chinese) · 🇺🇸 [English](#english)**
+
+</div>
+
+A config generator for XiaoMao_Clash.
+
+**Current version: XMC@4.0 · Subscription Identity Edition** · Updated 2026-12-05
+
+![XMC@4.0 update overview](./docs/update-overview.png)
+
+> Static snapshot / online update dual modes · Cloudflare Workers subscription relay · Policy groups and advanced options fully unlocked
+
+---
+
+##### 🎟 XiaoMao Channel · Groups
+
+<div align="center">
+<a href="https://t.me/xiaomaoJT" target="_blank">
+<img src=https://img.shields.io/badge/Telegram-XiaoMaoChannel-blue alt=github style="margin-bottom: 5px;" />
+</a>
+<a href="https://t.me/hSuMjrQppKE5MWU9" target="_blank">
+<img src=https://img.shields.io/badge/Telegram-XiaoMaoChat-red alt=github style="margin-bottom: 5px;" />
+</a>
+<a href="https://t.me/Xiao_MaoMao_bot" target="_blank">
+<img src=https://img.shields.io/badge/Robot-XiaoMaoBot-orange alt=github style="margin-bottom: 5px;" />
+</a>
+<a href="https://github.com/xiaomaoJT/xiaomaoJT/blob/main/photo/qrcode.jpg?raw=true" target="_blank">
+<img src=https://img.shields.io/badge/WeChat-XiaoMaoGroup-green alt=github style="margin-bottom: 5px;" />
+</a>
+</div>
+
+---
+
+#### Live demo: [xiaomao-clash](https://static-mp-4c1955c1-4e3f-4ed7-9f2b-ea2165e28195.next.bspapp.com/xiaomao-clash/index.html#/)
+
+> Note: XMC runs on a temporary test server that cannot handle heavy traffic. If you see errors, please retry later, or download the prebuilt package from this repository. Unzip it, open the `xiaomao-clash` folder, and open `index.html` in a modern browser (Chrome recommended — older kernels may show a blank page). You can also drag `index.html` into a browser tab. This works fully offline. Thanks for your support.
+
+---
+
+#### ✨ Why XMC@4.0
+
+Configs generated previously were imported as **local files**, so they had **no Sync button, static node snapshots, and no traffic/expiry display**. These are not three bugs — they share one root cause: the config lacked a **subscription identity**.
+
+- The Sync button depends on **how a config is added**: only subscription URLs get it, local files do not;
+- Traffic numbers come from the airport's `subscription-userinfo` response header (upload / download / total / expire) — **they are not in the YAML at all**;
+- Static hosting (GitHub raw/Gist) only unlocks Sync; the headers belong to GitHub, so traffic stays blank.
+
+XMC@4.0 solves all of it with **dual modes + a Workers relay**: the generator emits a config with `proxy-providers`, and the Worker wraps it as a real subscription URL while forwarding the airport's traffic headers.
+
+---
+
+#### 🚀 Key capabilities in XMC@4.0
+
+| Feature | Details |
+|---|---|
+| 🔁 **Static / online dual modes** | Static keeps the original behavior (nodes expanded, renaming/grouping in the browser); online pulls nodes at runtime via `proxy-providers`, so airport node changes sync automatically — generate once, use long-term |
+| ☁️ **Cloudflare Workers relay** | Add the config as a subscription URL → get the Sync button; the Worker forwards `subscription-userinfo` → traffic/expiry display normally. The airport URL stays in KV, never exposed to clients |
+| 🛠️ **Policy group fixes & additions** | Fixed the "removed group cannot be restored" bug; added fallback, load-balance, relay, and ssid groups; URL / interval / tolerance / timeout are configurable |
+| 🎯 **Rule-set toggles + target binding** | 9 rule sets can be enabled individually, and each `RULE-SET` target group is selectable; CDN prefix defaults to `cdn.jsdmirror.com` and is customizable |
+| ⚙️ **Advanced network options** | Port / LAN / mode / external controller / secret, DNS nameserver & fake-ip-filter, TUN and Sniffer are all overridable |
+| 📝 **Output format & link parsing** | Choose Clash / FLClash (inline flow) at generation time; paste a subscription URL in step 1 for direct parsing |
+| 🖱️ **UX improvements** | Drag-and-drop policy group ordering, clickable steps with back navigation, light-theme UI, custom node naming |
+
+---
+
+#### ☁️ Optional relay deployment (restores Sync and traffic display)
+
+The `workers/` folder provides a zero-dependency Cloudflare Worker: it reads the config YAML from KV, fetches the airport subscription and forwards its traffic headers, acting as a standard subscription source to clients. See [`workers/README.md`](./workers/README.md) for full steps.
+
+```bash
+npm i -g wrangler && wrangler login
+cd workers
+wrangler kv namespace create CONFIGS          # put the returned id into wrangler.toml
+wrangler secret put ADMIN_TOKEN               # set an admin token
+wrangler deploy
+```
+
+After deployment, add `https://<your-worker>.workers.dev/<key>` to your client as a subscription URL.
+
+---
+
+#### 🔧 Source & local development
+
+The repository includes the complete Vue front-end source for building and customization.
+
+```bash
+# 1. Install dependencies (first time or after dependency changes)
+npm install
+
+# 2. Local dev preview (default http://localhost:5555)
+npm run serve
+#   · paste a subscription URL in step 1 for direct parsing
+#   · parsing uses the built-in /sub-fetch proxy, requires npm run serve
+
+# 3. Build the static site (output to xiaomao-clash/)
+npm run build
+```
+
+> **About subscription URL parsing**
+> Airport subscription endpoints usually omit CORS headers (Access-Control-Allow-Origin), so browsers cannot fetch them cross-origin in a purely static deployment.
+> - Local dev: `npm run serve` includes a `/sub-fetch` proxy and works out of the box;
+> - Static hosting: set your own CORS proxy prefix in "Advanced Settings", or use file upload instead;
+> - To give a config a subscription identity and traffic display: use the Workers relay above.
+
+> Node version: `node-ipc` upgraded to 9.2.10 (engines support Node 25), no longer limited to Node 19.
+
+---
+
+#### 📚 Docs & templates
+
+- [Changelog](./docs/UPDATE.md)
+- [Update overview](./docs/update-overview.png)
+- [Config templates](./yaml/)
+- [Workers deployment guide](./workers/README.md)
+
+---
+
+#### Quick configs: [🏖 **XiaoMao_Clash — global**](https://raw.githubusercontent.com/xiaomaoJT/clash/main/yaml/Clash_XiaoMao.yaml)
+
+#### Quick configs: [🏖 **XiaoMao_Clash — domestic**](https://raw.githubusercontent.com/xiaomaoJT/clash/main/yaml/Clash_Cdn_XiaoMao.yaml)
+
+---
+
+#### Deploy the `xiaomao-clash` folder on a server or locally.
+
+- Server: `xxxx/xiaomao-clash/index.html`
+- Local: `file:///xxxxx/xiaomao-clash/index.html`
+- Or run `npm run build` and upload the whole `xiaomao-clash/` folder to any static host.
+
+---
+
+#### Report issues in this repository.
+
+---
+
+##### 🎟 Github Stats
+
+<div align="left">
+<img src="https://github-readme-stats.vercel.app/api?username=xiaomaoJT&show_icons=true&count_private=true&hide_border=true" align="center" style="height:180px;" />
+</div>
+
+---
+
+##### 🎟 Visitor Counter
+
+<div align="left">
+<img src="https://komarev.com/ghpvc/?username=xiaomaoJT&&style=flat-square" align="center" />
+</div>
+
+---
+
+#### 🎟 ***Disclaimer***
+
+- This project is for learning and research only. No guarantee of legality, accuracy, or effectiveness is provided; judge for yourself. The author assumes no responsibility.
+- As this script is for study and research only, you must completely delete all content from your computer, phone, or any storage device within 24 hours of downloading. The author is not liable for any incidents arising from violations.
+- Do not use this script for commercial or illegal purposes; you are solely responsible for any consequences.
+- Any applications involved are unrelated to the author, who is not liable for any privacy breaches or other outcomes caused by them.
+- The author is not responsible for any problems caused by scripts, including but not limited to losses and damages arising from script errors.
+- If any individual or organization believes this script infringes their rights, please notify promptly with identity proof and ownership evidence; the material will be removed after verification.
+- All users who directly or indirectly use or view this script should read this disclaimer carefully. The author reserves the right to change or supplement it at any time. Using or copying this script constitutes acceptance of this disclaimer.

@@ -602,6 +602,62 @@
     <el-collapse-transition>
       <div v-show="activeStep == 3">
         <div class="content-input">
+          <!-- XMC@4.0 双模式开关 -->
+          <el-card class="card-block mode-card">
+            <div class="input-div">
+              <span class="input-label">生成模式</span>
+              <div class="input-content">
+                <el-radio-group v-model="configMode" size="small" class="mode-group">
+                  <el-radio-button value="static">静态快照</el-radio-button>
+                  <el-radio-button value="online">在线更新</el-radio-button>
+                </el-radio-group>
+                <div class="mode-hint">
+                  <template v-if="configMode === 'static'">
+                    节点固化为列表，改名/国旗/地区分组在生成时完成。适合固定节点、离线使用。
+                  </template>
+                  <template v-else>
+                    节点由订阅链接实时拉取（proxy-providers），机场增删节点自动同步，需填写订阅地址。
+                  </template>
+                </div>
+                <div v-if="configMode === 'online'" class="mode-online">
+                  <div class="online-row">
+                    <span class="online-label">订阅地址</span>
+                    <el-input
+                      v-model="keptSubUrl"
+                      size="small"
+                      placeholder="https://...（第一步链接订阅解析后自动填入，可手动修改）"
+                    />
+                  </div>
+                  <div class="online-grid">
+                    <div class="online-row">
+                      <span class="online-label">User-Agent</span>
+                      <el-input v-model="providerUA" size="small" />
+                    </div>
+                    <div class="online-row">
+                      <span class="online-label">更新间隔(秒)</span>
+                      <el-input-number v-model="providerInterval" :min="300" size="small" controls-position="right" />
+                    </div>
+                    <div class="online-row">
+                      <span class="online-label">测速地址</span>
+                      <el-input v-model="healthUrl" size="small" />
+                    </div>
+                    <div class="online-row">
+                      <span class="online-label">检测间隔(秒)</span>
+                      <el-input-number v-model="healthInterval" :min="60" size="small" controls-position="right" />
+                    </div>
+                    <div class="online-row">
+                      <span class="online-label">容差(ms)</span>
+                      <el-input-number v-model="tolerance" :min="0" size="small" controls-position="right" />
+                    </div>
+                    <div class="online-row">
+                      <span class="online-label">超时(ms)</span>
+                      <el-input-number v-model="healthTimeout" :min="1000" size="small" controls-position="right" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </el-card>
           <el-card class="card-block">
             <div class="input-div">
               <span class="input-label">XMC默认分流</span>
@@ -626,10 +682,34 @@
                   </el-input>
                 </div>
                 <div class="rule-grid">
-                  <span class="rule-chip" v-for="item in MaoFilterList" :key="item">
-                    <span class="rule-check">✓</span>
-                    {{ item }}
+                  <span
+                    class="rule-chip"
+                    v-for="rs in RULE_SETS"
+                    :key="rs.name"
+                    :class="{ 'is-off': enabledRules.indexOf(rs.name) === -1 }"
+                    :title="enabledRules.indexOf(rs.name) === -1 ? '点击启用该规则集' : '点击停用该规则集'"
+                    @click="toggleRule(rs.name)"
+                  >
+                    <span class="rule-check">{{ enabledRules.indexOf(rs.name) === -1 ? '＋' : '✓' }}</span>
+                    {{ rs.label }}
                   </span>
+                </div>
+                <div class="rule-targets" v-if="enabledRules.length">
+                  <div class="rule-target-row" v-for="rs in RULE_SETS.filter(r => enabledRules.includes(r.name))" :key="'t-'+rs.name">
+                    <span class="rt-name">{{ rs.label }}</span>
+                    <el-select
+                      v-model="ruleTargets[rs.name]"
+                      size="small"
+                      :placeholder="rs.defaultTarget"
+                      clearable
+                      class="rt-select"
+                    >
+                      <el-option :label="rs.defaultTarget + '（默认）'" :value="rs.defaultTarget" />
+                      <el-option v-for="g in groupOrder" :key="g" :label="g" :value="g" />
+                      <el-option label="DIRECT" value="DIRECT" />
+                      <el-option label="REJECT" value="REJECT" />
+                    </el-select>
+                  </div>
                 </div>
               </div>
             </div>
@@ -696,6 +776,20 @@
                     </span>
                     <span class="order-index">{{ index + 1 }}</span>
                     <span class="order-name">{{ item }}</span>
+                    <el-select
+                      v-if="item.indexOf('U.') !== -1"
+                      v-model="regionGroupTypes[item]"
+                      size="small"
+                      class="order-type"
+                      placeholder="url-test"
+                    >
+                      <el-option
+                        v-for="t in GROUP_TYPES.filter(t => t.type !== 'select')"
+                        :key="t.type"
+                        :label="t.label"
+                        :value="t.type"
+                      />
+                    </el-select>
                     <span class="order-ops">
                       <button
                         v-if="item == '🦉S.GitHub服务' || item == '🌈S.谷歌服务'"
@@ -706,6 +800,17 @@
                       </button>
                     </span>
                   </div>
+                </div>
+                <div v-if="removedGroups.length" class="removed-groups">
+                  <span class="removed-label">已移除（点击恢复）：</span>
+                  <span
+                    class="removed-chip"
+                    v-for="g in removedGroups"
+                    :key="g"
+                    @click="restoreMaoProxy(g)"
+                  >
+                    <span class="removed-plus">＋</span>{{ g }}
+                  </span>
                 </div>
               </div>
             </div>
@@ -724,6 +829,32 @@
                     placeholder="修改后自动同步分组引用"
                     @change="applyNodeRename(index)"
                   ></el-input>
+                </div>
+              </div>
+            </div>
+          </el-card>
+          <!-- P2 高级配置 -->
+          <el-card class="card-block advanced-card">
+            <div class="input-div">
+              <span class="input-label">高级配置</span>
+              <div class="input-content">
+                <div class="advanced-toggle" @click="showAdvanced = !showAdvanced">
+                  <span>{{ showAdvanced ? '▾ 收起' : '▸ 展开' }} 端口 / DNS / TUN / Sniffer（以订阅底稿为默认值）</span>
+                </div>
+                <div v-show="showAdvanced" class="advanced-body">
+                  <div class="adv-grid">
+                    <div class="adv-row"><span>HTTP混合端口</span><el-input-number v-model="advanced['mixed-port']" :min="1" :max="65535" size="small" controls-position="right" /></div>
+                    <div class="adv-row"><span>允许局域网</span><el-switch v-model="advanced['allow-lan']" size="small" /></div>
+                    <div class="adv-row"><span>模式</span><el-select v-model="advanced.mode" size="small"><el-option label="rule" value="rule" /><el-option label="global" value="global" /><el-option label="direct" value="direct" /></el-select></div>
+                    <div class="adv-row"><span>日志级别</span><el-select v-model="advanced['log-level']" size="small"><el-option v-for="l in ['debug','info','warning','error','silent']" :key="l" :label="l" :value="l" /></el-select></div>
+                    <div class="adv-row adv-wide"><span>外部控制</span><el-input v-model="advanced['external-controller']" size="small" /></div>
+                    <div class="adv-row adv-wide"><span>Secret</span><el-input v-model="advanced.secret" size="small" placeholder="留空则不设置" /></div>
+                    <div class="adv-row adv-wide"><span>DNS nameserver</span><el-input v-model="advanced.dns.nameserver" size="small" placeholder="逗号分隔，留空沿用订阅" /></div>
+                    <div class="adv-row adv-wide"><span>fake-ip-filter</span><el-input v-model="advanced.dns['fake-ip-filter']" size="small" placeholder="逗号分隔，留空沿用订阅" /></div>
+                    <div class="adv-row"><span>TUN 模式</span><el-switch v-model="advanced.tun.enable" size="small" /></div>
+                    <div class="adv-row"><span>Sniffer</span><el-switch v-model="advanced.sniffer.enable" size="small" /></div>
+                  </div>
+                  <div class="adv-tip">留空或默认值即沿用订阅底稿；DNS 字段为逗号分隔字符串，生成时自动拆成数组。</div>
                 </div>
               </div>
             </div>
@@ -1023,11 +1154,16 @@ import { useRouter } from "vue-router";
 import { ElMessage, ElNotification } from "element-plus";
 import {
   REGION_DEFS,
+  RULE_SETS,
+  GROUP_TYPES,
   INFO_NODE_RE,
   buildBaseConfig,
   buildRuleProviders,
   buildFixedGroups,
   buildRules,
+  buildProxyProviders,
+  buildOnlineGroups,
+  applyAdvanced,
 } from "./yamlJs/yamlModel";
 import { dumpByFormat } from "./yamlJs/dumpModel";
 export default {
@@ -1049,6 +1185,8 @@ export default {
       airportsLink: "",
       // 订阅链接直接解析
       subUrl: "",
+      // 在线更新模式使用的订阅地址（解析时留存，可手动覆盖）
+      keptSubUrl: "",
       subLoading: false,
       subProxyPrefix: "",
       subError: "",
@@ -1151,6 +1289,39 @@ export default {
       // 拖动排序状态
       dragIndex: -1,
       dragOverIndex: -1,
+      // ===== XMC@4.0 双模式 & 可配置项 =====
+      // 生成模式：static 静态快照 / online 在线更新（proxy-providers）
+      configMode: "static",
+      // provider 参数（在线模式）
+      providerUA: "clash-verge/v1.7.7",
+      providerInterval: 3600,
+      healthUrl: "http://captive.apple.com/",
+      healthInterval: 600,
+      healthTimeout: 5000,
+      tolerance: 100,
+      // 已移除的固定策略组（响应式，可恢复）
+      removedGroups: [],
+      // 规则集勾选（默认全部启用）
+      enabledRules: RULE_SETS.map((r) => r.name),
+      // 规则目标绑定 { RuleName: 策略组名 }
+      ruleTargets: {},
+      geoTarget: "DIRECT",
+      finalTarget: "🌏S.全球策略",
+      // 地区组类型覆盖 { 组名: type }
+      regionGroupTypes: {},
+      // 高级配置（覆盖订阅底稿）
+      advanced: {
+        "mixed-port": 7890,
+        "allow-lan": true,
+        mode: "rule",
+        "log-level": "info",
+        "external-controller": "127.0.0.1:9090",
+        secret: "",
+        dns: {},
+        tun: { enable: false },
+        sniffer: { enable: false },
+      },
+      showAdvanced: false,
       // 书写格式弹窗
       formatDialogVisible: false,
       outputFormat: "clash",
@@ -1303,6 +1474,8 @@ export default {
         }
         // 写入代码模式并复用原有解析流程
         data.resourceValue = text;
+        // 留存订阅地址：在线更新模式要用它生成 proxy-providers
+        data.keptSubUrl = url;
         dataModel.sliderValue = 100;
         resourceList = [];
         conVerCode();
@@ -1998,7 +2171,6 @@ export default {
       }
     };
 
-    let delMaoList = [];
     //自定义配置
     let customList = [];
     let customCheckProxyList = [];
@@ -2094,7 +2266,7 @@ export default {
           .filter(Boolean);
         dataModel.groupOrder = [...dataModel.MaoProxyList, ...regionGroupNames];
 
-        delMaoList = [];
+        dataModel.removedGroups = [];
         setTimeout(() => {
           dataModel.loading = false;
           dataModel.activeStep = 3;
@@ -2102,17 +2274,45 @@ export default {
       }
     };
 
+    // 移除固定策略组：记入 removedGroups（响应式），可从「已移除」区恢复
     let closeMaoProxy = (val) => {
-      // console.log(val);
       let maoList = JSON.parse(JSON.stringify(dataModel.MaoProxyList));
       let maoIndex = maoList.indexOf(val);
       if (maoIndex != -1) {
-        delMaoList.push(val);
+        if (dataModel.removedGroups.indexOf(val) === -1)
+          dataModel.removedGroups.push(val);
         maoList.splice(maoIndex, 1);
         dataModel.MaoProxyList = maoList;
         dataModel.groupOrder = dataModel.groupOrder.filter((n) => n != val);
       }
-      // console.log(delMaoList, maoIndex, maoList, dataModel.MaoProxyList);
+    };
+
+    // 恢复固定策略组：同步 MaoProxyList / groupOrder / removedGroups 三处
+    let restoreMaoProxy = (val) => {
+      const idx = dataModel.removedGroups.indexOf(val);
+      if (idx === -1) return;
+      dataModel.removedGroups.splice(idx, 1);
+      if (dataModel.MaoProxyList.indexOf(val) === -1)
+        dataModel.MaoProxyList.push(val);
+      if (dataModel.groupOrder.indexOf(val) === -1) {
+        // 尽量放回固定组区（全球策略之后）
+        const anchor = dataModel.groupOrder.indexOf("🌏S.全球策略");
+        dataModel.groupOrder.splice(anchor + 1 || 0, 0, val);
+      }
+    };
+
+    // 规则集勾选开关
+    let toggleRule = (name) => {
+      const list = dataModel.enabledRules.slice();
+      const idx = list.indexOf(name);
+      if (idx === -1) list.push(name);
+      else list.splice(idx, 1);
+      list.sort((a, b) => {
+        const ai = RULE_SETS.findIndex((r) => r.name === a);
+        const bi = RULE_SETS.findIndex((r) => r.name === b);
+        return ai - bi;
+      });
+      dataModel.enabledRules = list;
     };
 
     // 策略组顺序：上移 / 下移（保留兼容）
@@ -2215,59 +2415,117 @@ export default {
     let createCLash = () => {
       proxyGroupName = [];
       proxyGroup = JSON.parse(JSON.stringify(dataModel.finishProxyList));
+      const isOnline = dataModel.configMode === "online";
+      if (isOnline) {
+        const kept = (data.keptSubUrl || "").trim();
+        if (!kept) {
+          return ElNotification({
+            title: "缺少订阅地址",
+            message:
+              "在线更新模式需要订阅链接。请在第一步用「链接订阅」解析，或在下方填写订阅地址。",
+            type: "warning",
+            duration: 6000,
+          });
+        }
+      }
       try {
-        // ① 以订阅为底稿：保留 dns / hosts / experimental / cfw-* 等订阅自身配置
+        // ① 以订阅为底稿：保留 dns / hosts / experimental / cfw-* 等
         arrCode = data.baseConfig
           ? JSON.parse(JSON.stringify(data.baseConfig))
-          : buildBaseConfig(null);
+          : buildBaseConfig(null, isOnline);
 
-        // ② 节点：真实节点 + 信息节点（保持订阅原顺序）
-        arrCode.proxies = JSON.parse(
-          JSON.stringify(dataModel.dealValue_proxies)
-        );
+        // ② 高级配置覆盖（端口 / DNS / TUN / Sniffer 等）
+        arrCode = applyAdvanced(arrCode, dataModel.advanced);
 
-        // ③ 地区策略组（仅保留有节点的策略），组名如 🇭🇰U.香港策略
-        const regionGroups = [];
-        proxyGroup.forEach((el) => {
-          const def = REGION_DEFS.find((r) => r.strategy === el);
-          if (!def) return;
-          const nodes = dataModel[def.key] || [];
-          if (!nodes.length) return;
-          const gname = def.flag + "U." + el;
-          proxyGroupName.push(gname);
-          regionGroups.push({
-            name: gname,
-            type: "url-test",
-            proxies: JSON.parse(JSON.stringify(nodes)),
-            url: "http://captive.apple.com/",
-            interval: 216000,
+        const enabled = dataModel.enabledRules;
+        const ruleOpts = {
+          targets: dataModel.ruleTargets,
+          enabled,
+          geoTarget: dataModel.geoTarget,
+          finalTarget: dataModel.finalTarget,
+        };
+
+        if (isOnline) {
+          // ===== 在线更新模式：节点由 provider 运行时拉取 =====
+          // 移除静态节点段
+          delete arrCode.proxies;
+          // 生成 proxy-providers（地区 + all）
+          arrCode["proxy-providers"] = buildProxyProviders(
+            (data.keptSubUrl || "").trim(),
+            {
+              userAgent: dataModel.providerUA,
+              interval: dataModel.providerInterval,
+              healthUrl: dataModel.healthUrl,
+              healthInterval: dataModel.healthInterval,
+              nodeDel: dataModel.proxyNameDel,
+              nodeReplace: dataModel.proxyNameReN,
+              addFlag: dataModel.proxyNameFlag,
+            }
+          );
+          // 地区组名（在线模式：只要策略启用了就保留，节点由 filter 决定）
+          proxyGroup.forEach((el) => {
+            const def = REGION_DEFS.find((r) => r.strategy === el);
+            if (!def) return;
+            proxyGroupName.push(def.flag + "U." + el);
           });
-        });
+          arrCode["proxy-groups"] = buildOnlineGroups(proxyGroupName, {
+            healthUrl: dataModel.healthUrl,
+            interval: dataModel.healthInterval,
+            tolerance: Number(dataModel.tolerance) || 100,
+            timeout: Number(dataModel.healthTimeout) || 5000,
+            regionTypes: dataModel.regionGroupTypes,
+          });
+        } else {
+          // ===== 静态快照模式（原逻辑）=====
+          arrCode.proxies = JSON.parse(
+            JSON.stringify(dataModel.dealValue_proxies)
+          );
+          const regionGroups = [];
+          proxyGroup.forEach((el) => {
+            const def = REGION_DEFS.find((r) => r.strategy === el);
+            if (!def) return;
+            const nodes = dataModel[def.key] || [];
+            if (!nodes.length) return;
+            const gname = def.flag + "U." + el;
+            proxyGroupName.push(gname);
+            const type = dataModel.regionGroupTypes[gname] || "url-test";
+            const g = {
+              name: gname,
+              type,
+              proxies: JSON.parse(JSON.stringify(nodes)),
+              url: dataModel.healthUrl,
+              interval: dataModel.healthInterval,
+              timeout: Number(dataModel.healthTimeout) || 5000,
+            };
+            if (type === "url-test" || type === "fallback")
+              g.tolerance = Number(dataModel.tolerance) || 100;
+            regionGroups.push(g);
+          });
+          arrCode["proxy-groups"] = buildFixedGroups(
+            proxyGroupName,
+            dataModel.dealValue_proxies_name,
+            [
+              ...dataModel.dealValue_proxies_name,
+              ...dataModel.infoNodeList,
+            ]
+          ).concat(regionGroups);
+        }
 
-        // ④ 固定策略组（全球/手动/全部置顶，GitHub/谷歌紧随）+ 地区组
-        arrCode["proxy-groups"] = buildFixedGroups(
-          proxyGroupName,
-          dataModel.dealValue_proxies_name,
-          [
-            ...dataModel.dealValue_proxies_name,
-            ...dataModel.infoNodeList,
-          ]
-        ).concat(regionGroups);
-
-        // ⑤ 规则源：默认 cdn.jsdmirror.com，支持 jsdelivr / GitHub直连 / 自定义前缀
+        // ③ 规则源 + 规则（支持勾选与目标绑定）
         arrCode["rule-providers"] = buildRuleProviders(
           dataModel.tabFilterState,
-          dataModel.cdnPrefixCustom
+          dataModel.cdnPrefixCustom,
+          enabled
         );
-        arrCode.rules = buildRules();
+        arrCode.rules = buildRules(ruleOpts);
 
-        // ⑥ 移除被删除的固定服务组（GitHub/谷歌）及其规则与规则集
-        if (delMaoList.length) {
+        // ④ 移除被删除的固定服务组（GitHub/谷歌）及其规则与规则集
+        if (dataModel.removedGroups.length) {
           const findObj = {
             "🦉S.GitHub服务": "GitHub",
             "🌈S.谷歌服务": "Google",
           };
-          delMaoList.forEach((el) => {
+          dataModel.removedGroups.forEach((el) => {
             const findMao = arrCode["proxy-groups"].findIndex(
               (i) => i.name == el
             );
@@ -2290,7 +2548,7 @@ export default {
           });
         }
 
-        // 按用户自定义顺序输出策略组（未在顺序表中的附加在末尾）
+        // ⑤ 按用户自定义顺序输出策略组（未在顺序表中的附加在末尾）
         const orderedNames = dataModel.groupOrder.filter(Boolean);
         const builtGroups = arrCode["proxy-groups"];
         arrCode["proxy-groups"] = [
@@ -2303,10 +2561,10 @@ export default {
         // 组装完成 → 弹窗选择书写格式
         dataModel.formatDialogVisible = true;
       } catch (e) {
-        // console.log(e);
+        console.error(e);
         ElNotification({
           title: "错误",
-          message: "发生错误，配置组装失败！",
+          message: "发生错误，配置组装失败！" + (e.message || ""),
           type: "error",
         });
       }
@@ -2564,6 +2822,10 @@ export default {
       downloadAirportsLink,
       closeTag,
       closeMaoProxy,
+      restoreMaoProxy,
+      toggleRule,
+      GROUP_TYPES,
+      RULE_SETS,
     };
   },
 };
@@ -4045,6 +4307,150 @@ export default {
     color: #fff;
     background: linear-gradient(135deg, #34d399, #10b981);
   }
+}
+
+/* XMC@4.0 双模式 / 规则目标 / 已移除 / 高级配置 */
+.container-content .mode-group {
+  margin-bottom: 12px;
+}
+.container-content .mode-hint {
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.7;
+  padding: 10px 14px;
+  background: #f7f9ff;
+  border: 1px solid #e6ebf7;
+  border-radius: 12px;
+}
+.container-content .mode-online {
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid #e6ebf7;
+  border-radius: 14px;
+  background: #fff;
+}
+.container-content .online-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.container-content .online-label {
+  flex: none;
+  width: 108px;
+  font-size: 13px;
+  color: #475569;
+  font-weight: 600;
+}
+.container-content .online-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 20px;
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px dashed #e6ebf7;
+}
+.container-content .rule-chip.is-off {
+  opacity: 0.55;
+  background: #f8fafc;
+}
+.container-content .rule-chip.is-off .rule-check {
+  background: #cbd5e1;
+}
+.container-content .rule-targets {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed #e6ebf7;
+}
+.container-content .rule-target-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.container-content .rt-name {
+  flex: 1;
+  font-size: 13px;
+  color: #475569;
+}
+.container-content .rt-select {
+  width: 220px;
+}
+.container-content .order-type {
+  width: 116px;
+  margin-left: 8px;
+}
+.container-content .removed-groups {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+}
+.container-content .removed-label {
+  font-size: 13px;
+  color: #64748b;
+}
+.container-content .removed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #a5b4fc;
+  color: #4f46e5;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  &:hover {
+    background: #eef2ff;
+    transform: translateY(-1px);
+  }
+  .removed-plus {
+    font-weight: 700;
+  }
+}
+.container-content .advanced-toggle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #4f46e5;
+  cursor: pointer;
+  padding: 6px 0;
+}
+.container-content .advanced-body {
+  margin-top: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #e6ebf7;
+  border-radius: 14px;
+}
+.container-content .adv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+.container-content .adv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #475569;
+}
+.container-content .adv-row.adv-wide {
+  grid-column: 1 / -1;
+}
+.container-content .adv-tip {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.6;
 }
 
 /* 源码面板折叠按钮 */
