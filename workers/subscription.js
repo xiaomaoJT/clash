@@ -7,7 +7,9 @@
  *   - 配置 body 里带 proxy-providers（指向机场订阅），节点由客户端运行时更新
  *
  * 存储：配置以 JSON 存在 KV（CONFIGS）里，key 即 URL 路径最后一段。
- *   { "yaml": "<生成的完整配置>", "subUrl": "<机场订阅地址>", "ua": "<可选 UA>" }
+ *   { "yaml": "...", "subUrl": "...", "ua": "...", "headers": { ... } }
+ *   headers 为可选：由本地脚本预先抓取机场响应头写入，Worker 优先直接下发，
+ *   用于机场拒绝 Cloudflare 出口 IP（如裸 IP 订阅返回 1003）的情况。
  *
  * 路由：
  *   GET  /<key>            读取配置 → 返回 YAML（带机场流量头）
@@ -123,10 +125,17 @@ async function handleRead(request, env, key, url) {
   const isRaw = url.searchParams.get("raw") === "1";
   if (request.method === "HEAD") return new Response(null, { headers: YAML_HEADERS });
 
-  // 默认模式：拉机场订阅拿流量头；raw=1 时跳过（调试用）
-  const passHeaders = isRaw
-    ? {}
-    : await fetchSubHeaders(cfg.subUrl, cfg.ua || DEFAULT_UA);
+  // 优先用本地脚本预先抓好的响应头（机场拒绝 Cloudflare 出口时必需）；
+  // 没有预存头时再尝试由 Worker 直接拉机场订阅；raw=1 时两者都跳过。
+  let passHeaders = {};
+  if (!isRaw) {
+    const stored = cfg.headers && typeof cfg.headers === "object" ? cfg.headers : {};
+    const ui = stored["subscription-userinfo"];
+    if (ui) stored["subscription-userinfo"] = normalizeUserInfo(ui);
+    passHeaders = ui
+      ? stored
+      : await fetchSubHeaders(cfg.subUrl, cfg.ua || DEFAULT_UA);
+  }
 
   const headers = {
     ...YAML_HEADERS,
@@ -166,6 +175,8 @@ async function handleAdmin(request, env, key) {
       yaml,
       subUrl: body.subUrl || "",
       ua: body.ua || DEFAULT_UA,
+      headers:
+        body.headers && typeof body.headers === "object" ? body.headers : undefined,
       updatedAt: new Date().toISOString(),
     };
     await env.CONFIGS.put(key, JSON.stringify(record));

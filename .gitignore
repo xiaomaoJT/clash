@@ -7,6 +7,11 @@ node_modules
 .env.local
 .env.*.local
 
+# 本地订阅凭据 / Worker 部署缓存（含机场 token，勿提交）
+workers/config.json
+workers/XiaoMao_Clash*.yaml
+workers/.wrangler/
+
 # Log files
 npm-debug.log*
 yarn-debug.log*

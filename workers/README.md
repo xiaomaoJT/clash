@@ -150,9 +150,27 @@ node -e "const fs=require('fs');fs.writeFileSync('config.json',JSON.stringify({y
 | `yaml` | 生成器输出的完整配置正文，必须含 `proxy-providers` |
 | `subUrl` | 只用于让 Worker 取流量响应头，不写进返回给客户端的 YAML |
 | `ua` | 拉机场订阅时用的 User-Agent，缺省为 `clash-verge/v1.7.7` |
+| `headers` | 可选。预先抓取好的机场响应头（至少含 `subscription-userinfo`）。有它时 Worker 不再从 Cloudflare 去拉机场 |
 
 > 注意：节点更新靠 YAML 里的 `proxy-providers.url` 直连机场，所以机场地址仍会出现在配置正文里；
 > Worker 藏起来的是「取流量头」用的那个 `subUrl`。
+
+### 3. 裸 IP 订阅：先在本地抓流量头
+
+机场订阅如果是 `https://IP:端口/...` 这种裸 IP 形式，Cloudflare Workers 去拉会被机场侧拒绝
+（典型报错 `403 error code: 1003 - Direct IP access not allowed`），这时 Worker 拿不到流量头。
+解决方式是在**你自己的电脑**上抓取响应头，写进 `config.json` 的 `headers` 字段：
+
+```bash
+node fetch-headers.js
+```
+
+脚本会读取同目录 `config.json` 里的 `subUrl` / `ua`，用本机 curl 请求一次，把
+`subscription-userinfo`、`profile-update-interval` 等头写回 `config.json`，并打印用量摘要（不打印 token）。
+之后照第三节 POST 即可。Worker 看到 `headers.subscription-userinfo` 就会直接下发，不再访问机场。
+
+> 流量数字只在重新运行脚本并重新 POST 时刷新；节点列表仍由客户端按 `proxy-providers` 自动更新，
+> 两者互不影响。机场返回空 `expire=`（永不过期）时，脚本和 Worker 都会补成 `expire=0`。
 
 ---
 
