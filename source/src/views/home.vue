@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.10</span>
+          <span class="hero-badge">XMC@4.11</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -940,7 +940,9 @@
                 <div class="cg-hint">
                   自由组合「策略组 + 节点」生成一个新策略，例如把
                   <code>🏳️‍🌈U.全部节点</code> + <code>🇭🇰U.香港策略</code> + <code>🇯🇵U.日本策略</code>
-                  拼成一个组。成员来自当前已启用的策略组与全部节点。
+                  拼成一个组。成员来自当前已启用的策略组与全部节点。<br />
+                  选「自动测速 / 故障转移 / 负载均衡」时，填入的策略组会自动展开为组内<strong>全部节点</strong>，
+                  直接从中择优，无需先进策略组手动选节点；「手动选择」则保留对策略组的引用。
                 </div>
                 <div
                   class="cg-item"
@@ -1611,6 +1613,7 @@ import {
   buildFunctionGroups,
   buildPurposeGroups,
   buildCustomGroups,
+  expandAutoCustomGroups,
   buildProxyProviders,
   buildOnlineGroups,
   completeGlobalGroup,
@@ -3267,6 +3270,12 @@ export default {
           functionGroupObjs,
           purposeGroupObjs,
           customGroupObjs
+        );
+        // XMC@4.11 自动型自定义组：成员若为策略组则展开其全部节点，
+        // 避免 url-test/fallback/load-balance 只测成员组当前选中的那个节点
+        arrCode["proxy-groups"] = expandAutoCustomGroups(
+          arrCode["proxy-groups"],
+          customGroupObjs.map((g) => g.name)
         );
         // XMC@4.3 静态模式：按节点名过滤并清理所有策略组引用
         if (!isOnline) applyStaticNodeFilter(arrCode, dataModel.nodeFilter);

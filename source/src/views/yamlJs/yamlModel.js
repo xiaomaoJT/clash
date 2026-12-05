@@ -448,6 +448,64 @@ export const buildCustomGroups = (groups = [], opts = {}) => {
 };
 
 /**
+ * XMC@4.11：自动型自定义组展开「成员策略组」。
+ *
+ * Mihomo / Clash 的 url-test / fallback / load-balance 若直接引用另一个策略组，
+ * 只会测该组「当前选中的节点」，不会遍历组里的全部节点。
+ * 因此把成员中的策略组递归展开成具体节点 / provider 引用，
+ * 让「香港策略 + 日本策略」真正覆盖两地所有节点，无需先手动进组选节点。
+ * select 类型保持原样（手动组引用策略组是有意义的）。
+ *
+ * allGroups: 已完成 concat 的全部策略组；customNames: 自定义组名列表。
+ * 返回新数组，不修改入参。
+ */
+export const expandAutoCustomGroups = (allGroups = [], customNames = []) => {
+  if (!Array.isArray(allGroups) || !customNames.length) return allGroups;
+  const list = JSON.parse(JSON.stringify(allGroups));
+  const byName = new Map();
+  list.forEach((g) => {
+    if (g && g.name) byName.set(g.name, g);
+  });
+  const AUTO_TYPES = ["url-test", "fallback", "load-balance"];
+  const customSet = new Set(customNames);
+
+  // 展开一个成员名：策略组 → 递归取它的 proxies / use；节点名或 DIRECT/REJECT 原样保留
+  const collect = (name, seen) => {
+    if (!byName.has(name)) return { proxies: [name], use: [] };
+    if (seen.has(name)) return { proxies: [], use: [] }; // 防环形引用
+    const nextSeen = new Set(seen);
+    nextSeen.add(name);
+    const group = byName.get(name);
+    const proxies = [];
+    const use = [];
+    (Array.isArray(group.proxies) ? group.proxies : []).forEach((n) => {
+      const r = collect(n, nextSeen);
+      r.proxies.forEach((x) => proxies.push(x));
+      r.use.forEach((x) => use.push(x));
+    });
+    (Array.isArray(group.use) ? group.use : []).forEach((x) => use.push(x));
+    return { proxies, use };
+  };
+
+  list.forEach((g) => {
+    if (!g || !customSet.has(g.name) || AUTO_TYPES.indexOf(g.type) === -1) return;
+    const proxies = [];
+    const use = [];
+    (Array.isArray(g.proxies) ? g.proxies : []).forEach((n) => {
+      const r = collect(n, new Set([g.name]));
+      r.proxies.forEach((x) => proxies.push(x));
+      r.use.forEach((x) => use.push(x));
+    });
+    (Array.isArray(g.use) ? g.use : []).forEach((x) => use.push(x));
+    g.proxies = [...new Set(proxies)];
+    g.use = [...new Set(use)];
+    if (!g.proxies.length) delete g.proxies;
+    if (!g.use.length) delete g.use;
+  });
+  return list;
+};
+
+/**
  * XMC@4.8：补全「🌏S.全球策略」成员，纳入其余全部策略组（功能/用途/自定义/地区等）。
  * 同时移除其他组里对全球策略的反向引用，避免 A → B → A 循环引用。
  * 返回新的数组，不修改入参。
