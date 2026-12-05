@@ -12,6 +12,14 @@
 
 > 20261205
 
+- XMC @4.10 · 内核兼容修正版
+- 修复新版 Mihomo / Clash Verge 报「`proxy group[1]: unsupported type: ... relay type was removed, please using dialer-proxy instead`」：彻底移除 `relay` 链式代理策略组
+- 步骤 2 不再出现「🔗R.链式代理」，步骤 3 的地区组 / 功能组 / 自定义组类型下拉也不再提供 `relay`
+- 需要链式转发时，请在节点级使用 `dialer-proxy`（新版内核替代方案），不要再生成 relay 策略组
+- 旧配置里已写入的 `type: relay` 无法通过升级自动消失：请回到 XMC 重新生成配置并替换 / 重新 POST 到 Worker
+
+> 20261205
+
 - XMC @4.9 · 策略去重精简版
 - 移除步骤 2 的「⚡U.自动选择」：它与内置固定组「🏳️‍🌈U.全部节点」同为全节点 url-test（延迟最低），功能完全重复
 - 内置「🏳️‍🌈U.全部节点」继续承担自动选节点职责，步骤 2 保留故障转移 / 负载均衡 / 链式代理三个功能组

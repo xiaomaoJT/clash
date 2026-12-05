@@ -163,8 +163,9 @@ export const GROUP_TYPES = [
   { type: "url-test", label: "自动测速", hint: "选最低延迟" },
   { type: "fallback", label: "故障转移", hint: "主节点失效切备用" },
   { type: "load-balance", label: "负载均衡", hint: "多节点轮询" },
-  { type: "relay", label: "链式代理", hint: "多节点串联" },
 ];
+// 注：relay（链式代理）已被新版 Mihomo / Clash Verge 内核移除，
+// 链式转发请改用节点级 dialer-proxy，不再生成 relay 类型的策略组。
 
 // ===== 功能型策略组（节点级）：按内核能力独立于地区分组 =====
 // 注：手动选择不再单列——内置「🎲S.手动选择」已覆盖，避免重复
@@ -172,7 +173,6 @@ export const GROUP_TYPES = [
 export const FUNCTION_GROUPS = [
   { key: "fallback", strategy: "故障转移", flag: "🛟", tag: "F", type: "fallback", hint: "主节点失效切备用" },
   { key: "balance", strategy: "负载均衡", flag: "⚖️", tag: "B", type: "load-balance", hint: "多节点轮询" },
-  { key: "relay", strategy: "链式代理", flag: "🔗", tag: "R", type: "relay", hint: "多节点串联中转" },
 ];
 
 // ===== 特殊用途策略组（规则级）：配合规则集分流 =====
@@ -351,7 +351,7 @@ export const buildFixedGroups = (regionNames, nodeNames, manualNames) => [
 ];
 
 /**
- * 构建「功能型策略组」：故障转移 / 负载均衡 / 链式代理。
+ * 构建「功能型策略组」：故障转移 / 负载均衡。
  * 手动选择与自动选择均由固定组覆盖（🎲S.手动选择 / 🏳️‍🌈U.全部节点），此处不再重复生成。
  * static 模式：proxies 引用真实节点名；online 模式：use 引用 provider。
  * opts.selected 为选中的策略名数组，opts.groupTypes 可覆盖类型。
@@ -375,7 +375,7 @@ export const buildFunctionGroups = (selected, opts = {}) => {
       type,
       [online ? "use" : "proxies"]: online ? ["all"] : [...nodeNames],
     };
-    if (type !== "select" && type !== "relay") {
+    if (type !== "select") {
       g.url = healthUrl;
       g.interval = interval;
       g.timeout = timeout;
@@ -437,7 +437,7 @@ export const buildCustomGroups = (groups = [], opts = {}) => {
       if (Array.isArray(g.useProviders) && g.useProviders.length) {
         out.use = [...g.useProviders];
       }
-      if (type !== "select" && type !== "relay") {
+      if (type !== "select") {
         out.url = healthUrl;
         out.interval = interval;
         out.timeout = timeout;

@@ -12,9 +12,9 @@
 
 用于 XiaoMao_Clash 自定义配置生成。
 
-**当前版本：XMC@4.9 · 策略去重精简版** · 更新于 2026 年 12 月 05 日
+**当前版本：XMC@4.10 · 内核兼容修正版** · 更新于 2026 年 12 月 05 日
 
-![XMC@4.9 更新概览与功能全景](./docs/update-overview.png)
+![XMC@4.10 更新概览与功能全景](./docs/update-overview.png)
 
 > 静态快照 / 在线更新双模式 · Cloudflare Workers 订阅中转 · 节点过滤与规则补丁免脚本
 
@@ -63,17 +63,17 @@ XMC@4.2 用「双模式 + Workers 中转」一次性解决：生成器产出带 
 |---|---|
 | 🔁 **静态快照 / 在线更新双模式** | 静态模式保留老用法（节点展开、前端改名/分组）；在线模式节点由 `proxy-providers` 运行时拉取，机场增删节点自动同步，一次生成长期可用 |
 | ☁️ **Cloudflare Workers 订阅中转** | 配置以订阅 URL 加入客户端 → 获得「同步」；Worker 透传 `subscription-userinfo` → 流量/到期正常显示。机场地址只存 KV，不暴露给客户端 |
-| 🛠️ **策略组修复与补齐** | 修复「移除后无法加回」；新增 fallback 故障转移、load-balance 负载均衡、relay 链式代理、ssid 场景切换；测速地址/间隔/容差/超时可配置 |
-| ⚡ **功能型策略组（步骤2可勾选）** | 故障转移(fallback)、负载均衡(load-balance)、链式代理(relay)，独立于地区分组按内核能力处理节点（手动选择、自动选择分别由内置「🎲S.手动选择」「🏳️‍🌈U.全部节点」覆盖，不再重复） |
+| 🛠️ **策略组修复与补齐** | 修复「移除后无法加回」；支持 fallback 故障转移、load-balance 负载均衡、ssid 场景切换；测速地址/间隔/容差/超时可配置 |
+| ⚡ **功能型策略组（步骤2可勾选）** | 故障转移(fallback)、负载均衡(load-balance)，独立于地区分组按内核能力处理节点（手动选择、自动选择分别由内置「🎲S.手动选择」「🏳️‍🌈U.全部节点」覆盖，不再重复）；链式转发请用节点级 `dialer-proxy`，新版内核已移除 relay 组 |
 | 🎬 **特殊用途策略组（步骤2可勾选）** | 流媒体、AI服务、下载加速、电报、游戏，配合规则集目标绑定实现按用途分流 |
 | 🎯 **规则集勾选 + 目标绑定** | 9 个规则集可单独启停，每条 `RULE-SET` 的落点策略组可下拉选择；CDN 前缀默认 `cdn.jsdmirror.com`，支持自定义 |
-| 🧩 **自定义混合策略组（XMC@4.2）** | 自由命名 + 选类型（手动/自动/故障转移/负载均衡/链式代理），成员可混合「策略组 + 具体节点 + DIRECT/REJECT」，例如全部节点 + 香港策略 + 日本策略拼成一个新组；静态/在线双模式均支持 |
+| 🧩 **自定义混合策略组（XMC@4.2）** | 自由命名 + 选类型（手动/自动/故障转移/负载均衡），成员可混合「策略组 + 具体节点 + DIRECT/REJECT」，例如全部节点 + 香港策略 + 日本策略拼成一个新组；静态/在线双模式均支持 |
 | 🔕 **在线更新可关闭自动拉取（XMC@4.2）** | provider 的 `interval` 可置 0，仅首次加载拉取，之后靠客户端手动更新 |
 | 🗑️ **所有策略组可移除/恢复（XMC@4.2）** | 不再局限于 GitHub/谷歌组，任意策略组都能移除并从「已移除」区恢复；自动清理组内引用与规则目标，避免配置校验失败 |
 | ⚙️ **高级网络配置** | 端口 / 允许局域网 / 模式 / 外部控制 / Secret、DNS nameserver 与 fake-ip-filter、TUN 与 Sniffer 均可覆盖；每项附带中文说明，label 不再换行 |
 | 📝 **书写格式与链接解析** | 生成时可选 Clash / FLClash（行内 flow）格式；第一步支持粘贴订阅链接直接解析 |
 | 🧩 **节点过滤与规则补丁（XMC@4.3）** | 不用写脚本：按节点名关键词/正则「仅保留 / 排除」，静态模式裁剪节点列表、在线模式并入 provider 过滤条件；自定义规则每行一条，可插入规则集前 / GEOIP 前 / MATCH 前 / 最前 / 最后 |
-| 🖱️ **交互优化** | 策略组拖动排序（边缘自动滚动）+ 简略视图快速排序（点选交换 / ‹ › 微调）；步骤条可点可回退、亮色 UI、节点名自定义；4.4 统一控件规格；4.7 配置预览可视化查看节点 / 策略组 / 规则 / 来源，自动更新间隔显示小时换算；4.8 全球策略自动纳入全部策略组；4.9 移除与内置组重复的「自动选择」 |
+| 🖱️ **交互优化** | 策略组拖动排序（边缘自动滚动）+ 简略视图快速排序（点选交换 / ‹ › 微调）；步骤条可点可回退、亮色 UI、节点名自定义；4.4 统一控件规格；4.7 配置预览可视化查看节点 / 策略组 / 规则 / 来源，自动更新间隔显示小时换算；4.8 全球策略自动纳入全部策略组；4.9 移除与内置组重复的「自动选择」；4.10 移除新版内核已废弃的 relay 链式代理组 |
 
 ---
 
@@ -194,9 +194,9 @@ npm run build
 
 A config generator for XiaoMao_Clash.
 
-**Current version: XMC@4.9 · Deduplicated Policies Edition** · Updated 2026-12-05
+**Current version: XMC@4.10 · Core Compatibility Edition** · Updated 2026-12-05
 
-![XMC@4.9 update overview](./docs/update-overview.png)
+![XMC@4.10 update overview](./docs/update-overview.png)
 
 > Static snapshot / online update dual modes · Cloudflare Workers subscription relay · Node filtering and rule patches without scripts
 
@@ -245,17 +245,17 @@ XMC@4.2 solves all of it with **dual modes + a Workers relay**: the generator em
 |---|---|
 | 🔁 **Static / online dual modes** | Static keeps the original behavior (nodes expanded, renaming/grouping in the browser); online pulls nodes at runtime via `proxy-providers`, so airport node changes sync automatically — generate once, use long-term |
 | ☁️ **Cloudflare Workers relay** | Add the config as a subscription URL → get the Sync button; the Worker forwards `subscription-userinfo` → traffic/expiry display normally. The airport URL stays in KV, never exposed to clients |
-| 🛠️ **Policy group fixes & additions** | Fixed the "removed group cannot be restored" bug; added fallback, load-balance, relay, and ssid groups; URL / interval / tolerance / timeout are configurable |
-| ⚡ **Functional policy groups (selectable in step 2)** | Fallback, load-balance, relay — independent of regions, using native kernel capabilities (manual selection and auto-select are already covered by the built-in 🎲S.Manual / 🏳️‍🌈U.All Nodes groups, no duplicates) |
+| 🛠️ **Policy group fixes & additions** | Fixed the "removed group cannot be restored" bug; supports fallback, load-balance, and ssid groups; URL / interval / tolerance / timeout are configurable |
+| ⚡ **Functional policy groups (selectable in step 2)** | Fallback and load-balance — independent of regions, using native kernel capabilities (manual selection and auto-select are already covered by the built-in 🎲S.Manual / 🏳️‍🌈U.All Nodes groups, no duplicates); for chaining use per-node `dialer-proxy`, since newer cores removed the relay group |
 | 🎬 **Purpose-based policy groups (selectable in step 2)** | Streaming, AI services, download, Telegram, and gaming — work with rule-set target binding for purpose-based routing |
 | 🎯 **Rule-set toggles + target binding** | 9 rule sets can be enabled individually, and each `RULE-SET` target group is selectable; CDN prefix defaults to `cdn.jsdmirror.com` and is customizable |
-| 🧩 **Custom mixed policy groups (XMC@4.2)** | Name it + pick a type (select/url-test/fallback/load-balance/relay), and mix members from existing groups, concrete nodes, DIRECT/REJECT — e.g. all nodes + HK + JP in one group; works in both static and online modes |
+| 🧩 **Custom mixed policy groups (XMC@4.2)** | Name it + pick a type (select/url-test/fallback/load-balance), and mix members from existing groups, concrete nodes, DIRECT/REJECT — e.g. all nodes + HK + JP in one group; works in both static and online modes |
 | 🔕 **Disable auto-refresh for online mode (XMC@4.2)** | Set provider `interval` to 0 to fetch only once on first load and update manually afterwards |
 | 🗑️ **Remove/restore any policy group (XMC@4.2)** | No longer limited to GitHub/Google groups — remove any group and restore it from the "removed" area; dangling references and rule targets are cleaned automatically |
 | ⚙️ **Advanced network options** | Port / LAN / mode / external controller / secret, DNS nameserver & fake-ip-filter, TUN and Sniffer are all overridable, each with a Chinese description and non-wrapping labels |
 | 📝 **Output format & link parsing** | Choose Clash / FLClash (inline flow) at generation time; paste a subscription URL in step 1 for direct parsing |
 | 🧩 **Node filter & rule patches (XMC@4.3)** | No scripting needed: keep/exclude nodes by keyword or regex — static mode trims the node list, online mode merges into provider filters; custom rules one per line, insertable before rule sets / GEOIP / MATCH / top / bottom |
-| 🖱️ **UX improvements** | Policy group drag-and-drop ordering with edge auto-scroll plus a compact quick-sort row (tap two chips to swap / ‹ › nudge); clickable steps, light-theme UI; 4.4 unified controls; 4.7 visual preview shows nodes / groups / rules / sources and converts auto-update intervals to hours; 4.8 global strategy now includes every policy group; 4.9 removes the redundant auto-select group |
+| 🖱️ **UX improvements** | Policy group drag-and-drop ordering with edge auto-scroll plus a compact quick-sort row (tap two chips to swap / ‹ › nudge); clickable steps, light-theme UI; 4.4 unified controls; 4.7 visual preview shows nodes / groups / rules / sources and converts auto-update intervals to hours; 4.8 global strategy now includes every policy group; 4.9 removes the redundant auto-select group; 4.10 removes the deprecated relay group dropped by newer cores |
 
 ---
 
