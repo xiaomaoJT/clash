@@ -481,7 +481,8 @@ export const buildProxyProviders = (subUrl, opts = {}) => {
       url: subUrl,
       path: `./providers/${def.key}.yaml`,
       interval,
-      header: { "User-Agent": userAgent },
+      // Mihomo / FLClash 要求 header 值为字符串数组（Go: []string），标量会报 "is not a slice"
+      header: { "User-Agent": [userAgent] },
       "exclude-filter": def.exclude,
       "health-check": {
         enable: true,

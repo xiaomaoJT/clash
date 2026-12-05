@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.4</span>
+          <span class="hero-badge">XMC@4.5</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -789,10 +789,11 @@
             <div class="input-div">
               <span class="input-label">策略组顺序</span>
               <div class="input-content group-order">
-                <div class="order-tip">按住左侧手柄拖动排序，列表顺序即客户端中的显示顺序</div>
+                <div class="order-tip">按住左侧手柄拖动排序，列表顺序即客户端中的显示顺序；拖到列表上下边缘会自动滚动</div>
                 <div
                   class="order-list"
                   :class="{ 'is-dragging': dragIndex !== -1 }"
+                  @dragover.prevent="onListDragOver"
                 >
                   <div
                     v-for="(item, index) in groupOrder"
@@ -1139,6 +1140,9 @@
             <el-col :span="24">
               <div class="code-actions">
                 <el-button @click="activeStep--">← 上一步</el-button>
+                <el-button @click="previewDialogVisible = true">
+                  👁 预览配置
+                </el-button>
                 <el-button @click="createCLash">⇄ 重选书写格式</el-button>
                 <el-button
                   class="copy btn-primary-lg"
@@ -1365,7 +1369,28 @@
       </template>
     </el-dialog>
 
-    
+    <!-- XMC@4.5 第五步配置预览：只读查看生成结果 / 导入的原始配置 -->
+    <el-dialog
+      v-model="previewDialogVisible"
+      class="preview-dialog"
+      width="920px"
+      align-center
+      title="配置预览"
+    >
+      <div class="preview-toolbar">
+        <el-radio-group v-model="previewTab" size="small">
+          <el-radio-button value="generated">本次生成</el-radio-button>
+          <el-radio-button value="source">现有配置</el-radio-button>
+        </el-radio-group>
+        <span class="preview-hint">
+          现有配置 = 第一步导入的原始文件 / 订阅内容；只读预览，不会修改已生成的配置
+        </span>
+      </div>
+      <pre class="preview-code">{{ getPreviewText() }}</pre>
+      <template #footer>
+        <el-button @click="previewDialogVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -1484,6 +1509,9 @@ export default {
       sliderValue: 0,
       dialogVisible: false,
       tutorialDialogVisible: false,
+      // 第五步配置预览
+      previewDialogVisible: false,
+      previewTab: "generated",
       jsonPanelOpen: true,
       activeStep: 0,
       maxStep: 0,
@@ -1555,7 +1583,10 @@ export default {
       // 已移除的固定策略组（响应式，可恢复）
       removedGroups: [],
       // 规则集勾选（默认全部启用）
-      enabledRules: RULE_SETS.map((r) => r.name),
+      // XMC 默认分流：GitHub / Google 不预选，需要时再手动启用
+      enabledRules: RULE_SETS.filter(
+        (r) => r.name !== "GitHub" && r.name !== "Google"
+      ).map((r) => r.name),
       // 规则目标绑定 { RuleName: 策略组名 }
       ruleTargets: {},
       geoTarget: "DIRECT",
@@ -2634,10 +2665,53 @@ export default {
       dataModel.groupOrder = list;
     };
 
-    /* ===== 策略组顺序：拖动排序 ===== */
+    /* ===== 策略组顺序：拖动排序 + 边缘自动滚动 ===== */
+    let dragScrollRaf = 0;
+    let dragScrollSpeed = 0;
+    let dragScrollEl = null;
+    let stopDragScroll = () => {
+      if (dragScrollRaf) cancelAnimationFrame(dragScrollRaf);
+      dragScrollRaf = 0;
+      dragScrollSpeed = 0;
+      dragScrollEl = null;
+    };
+    let tickDragScroll = () => {
+      if (!dragScrollEl || !dragScrollSpeed) return;
+      const before = dragScrollEl.scrollTop;
+      dragScrollEl.scrollTop += dragScrollSpeed;
+      if (dragScrollEl.scrollTop === before) {
+        stopDragScroll();
+        return;
+      }
+      dragScrollRaf = requestAnimationFrame(tickDragScroll);
+    };
+    let onListDragOver = (e) => {
+      if (dataModel.dragIndex === -1 || !e) return;
+      const box = e.currentTarget;
+      if (!box) return;
+      const rect = box.getBoundingClientRect();
+      const edge = 46; // 距离上下边缘 46px 内触发
+      let speed = 0;
+      if (e.clientY < rect.top + edge) {
+        speed = -Math.min(18, Math.max(3, (rect.top + edge - e.clientY) / 2));
+      } else if (e.clientY > rect.bottom - edge) {
+        speed = Math.min(18, Math.max(3, (e.clientY - (rect.bottom - edge)) / 2));
+      }
+      if (!speed) {
+        if (dragScrollRaf) stopDragScroll();
+        return;
+      }
+      if (dragScrollEl !== box || dragScrollSpeed !== speed) {
+        stopDragScroll();
+        dragScrollEl = box;
+        dragScrollSpeed = speed;
+        dragScrollRaf = requestAnimationFrame(tickDragScroll);
+      }
+    };
     let resetDrag = () => {
       dataModel.dragIndex = -1;
       dataModel.dragOverIndex = -1;
+      stopDragScroll();
     };
     let onDragStart = (index, e) => {
       dataModel.dragIndex = index;
@@ -2663,6 +2737,14 @@ export default {
       resetDrag();
     };
     let onDragEnd = () => resetDrag();
+
+    /* 第五步配置预览：生成结果 / 导入的原始配置 */
+    let getPreviewText = () => {
+      if (dataModel.previewTab === "source") {
+        return dataModel.resourceValue || "（暂无导入的原始配置）";
+      }
+      return dataModel.yamlCode || "（暂无生成的配置，请先点击生成）";
+    };
 
     // 节点名自定义：改名后同步所有分组引用
     let applyNodeRename = (index) => {
@@ -3207,8 +3289,10 @@ export default {
       moveGroup,
       onDragStart,
       onDragOver,
+      onListDragOver,
       onDrop,
       onDragEnd,
+      getPreviewText,
       applyNodeRename,
       goStep,
       toggleCheck,
@@ -5686,6 +5770,60 @@ export default {
   .adv-desc,
   .script-tip {
     color: #64748b;
+  }
+}
+
+/* 策略组列表滚动条：拖拽到边缘时更顺滑 */
+.container-content .order-list {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #dbe3f5 transparent;
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #dbe3f5;
+    border-radius: 999px;
+    &:hover {
+      background: #a5b4fc;
+    }
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/* ===== 第五步：配置预览弹窗 ===== */
+.preview-dialog {
+  .el-dialog__body {
+    padding-top: 8px;
+  }
+  .preview-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .preview-hint {
+    font-size: 12px;
+    color: #64748b;
+  }
+  .preview-code {
+    margin: 0;
+    max-height: 62vh;
+    overflow: auto;
+    padding: 16px 18px;
+    border: 1px solid #e8edf7;
+    border-radius: 12px;
+    background: #fbfcff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: #334155;
+    white-space: pre;
+    tab-size: 2;
   }
 }
 </style>
