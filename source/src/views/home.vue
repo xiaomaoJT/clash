@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.7</span>
+          <span class="hero-badge">XMC@4.8</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -1613,6 +1613,7 @@ import {
   buildCustomGroups,
   buildProxyProviders,
   buildOnlineGroups,
+  completeGlobalGroup,
   applyAdvanced,
   applyStaticNodeFilter,
   applyProviderNodeFilter,
@@ -3331,6 +3332,12 @@ export default {
           if (removed.indexOf(dataModel.geoTarget) !== -1)
             dataModel.geoTarget = "DIRECT";
         }
+
+        // ④-b XMC@4.8 全球策略补全：纳入剩余全部策略组（功能/用途/自定义/地区），
+        // 并清掉其他组内对全球策略的反向引用，避免循环引用。放在删除组之后以排除已删组。
+        arrCode["proxy-groups"] = completeGlobalGroup(arrCode["proxy-groups"], {
+          order: dataModel.groupOrder,
+        });
 
         // ⑤ 按用户自定义顺序输出策略组（未在顺序表中的附加在末尾）
         const orderedNames = dataModel.groupOrder.filter(Boolean);

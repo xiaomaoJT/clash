@@ -447,6 +447,44 @@ export const buildCustomGroups = (groups = [], opts = {}) => {
 };
 
 /**
+ * XMC@4.8：补全「🌏S.全球策略」成员，纳入其余全部策略组（功能/用途/自定义/地区等）。
+ * 同时移除其他组里对全球策略的反向引用，避免 A → B → A 循环引用。
+ * 返回新的数组，不修改入参。
+ */
+export const completeGlobalGroup = (groups, opts = {}) => {
+  const GLOBAL = "🌏S.全球策略";
+  const { order = [] } = opts;
+  if (!Array.isArray(groups)) return groups;
+  const list = JSON.parse(JSON.stringify(groups));
+  const global = list.find((g) => g && g.name === GLOBAL);
+  if (!global) return list;
+  const others = list.filter((g) => g && g.name !== GLOBAL && g.name);
+  const names = others.map((g) => g.name);
+
+  // 清掉其他组内指向全球策略的引用，防止循环
+  others.forEach((g) => {
+    ["proxies", "use"].forEach((k) => {
+      if (Array.isArray(g[k]))
+        g[k] = g[k].filter((n) => n !== GLOBAL);
+    });
+    if (Array.isArray(g.proxies) && !g.proxies.length && !g.use?.length)
+      g.proxies = ["DIRECT"];
+  });
+
+  // 全球策略成员：DIRECT + 全部节点 + 其余所有组 + REJECT（去重）
+  const base = ["DIRECT", "🏳️‍🌈U.全部节点"];
+  const rank = (n) => {
+    const i = order.indexOf(n);
+    return i === -1 ? order.length + names.indexOf(n) : i;
+  };
+  const groupNames = names.slice().sort((a, b) => rank(a) - rank(b));
+  global.proxies = Array.from(
+    new Set(base.concat(groupNames, ["REJECT"]))
+  );
+  return list;
+};
+
+/**
  * 构建在线更新模式的 proxy-providers。
  * 每个地区一个 provider + 一个 all provider（供手动选择/全部节点使用）。
  * 重命名/加国旗迁移到 override，信息节点由 exclude-filter 排除。
