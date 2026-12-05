@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.6</span>
+          <span class="hero-badge">XMC@4.7</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -672,13 +672,15 @@
                       <span class="online-label">自动更新</span>
                       <div class="online-auto-wrap">
                         <el-switch v-model="providerNoAuto" size="small" active-text="关闭" inactive-text="开启" />
-                        <el-input-number
-                          v-if="!providerNoAuto"
-                          v-model="providerInterval"
-                          :min="300"
-                          size="small"
-                          controls-position="right"
-                        />
+                        <template v-if="!providerNoAuto">
+                          <el-input-number
+                            v-model="providerInterval"
+                            :min="300"
+                            size="small"
+                            controls-position="right"
+                          />
+                          <span class="online-hours">≈ {{ providerIntervalHours }}</span>
+                        </template>
                         <span v-else class="online-noauto-tip">仅首次拉取，之后手动更新</span>
                       </div>
                     </div>
@@ -698,6 +700,9 @@
                       <span class="online-label">超时(ms)</span>
                       <el-input-number v-model="healthTimeout" :min="1000" size="small" controls-position="right" />
                     </div>
+                  </div>
+                  <div class="online-sync-tip">
+                    客户端的「同步 / 流量 / 到期」来自订阅地址（需用 Workers 把配置托管成订阅），本地导入文件没有；在线更新只是让节点从机场实时拉取，与同步按钮无关，关闭自动更新后仍可在客户端手动更新。
                   </div>
                 </div>
               </div>
@@ -789,7 +794,10 @@
             <div class="input-div">
               <span class="input-label">策略组顺序</span>
               <div class="input-content group-order">
-                <div class="order-tip">按住左侧手柄拖动排序，列表顺序即客户端中的显示顺序；拖到列表上下边缘会自动滚动</div>
+                <div class="order-tip">
+                  按住左侧手柄拖动排序，列表顺序即客户端中的显示顺序；拖到上下边缘会自动滚动。
+                  <b>url-test（自动测速）</b>可在带 <code>U.</code> 的地区组/功能组与自定义组中切换；顶层分流组固定为手动选择。
+                </div>
                 <div
                   class="order-list"
                   :class="{ 'is-dragging': dragIndex !== -1 }"
@@ -832,7 +840,7 @@
                       <el-option
                         v-for="t in GROUP_TYPES.filter(t => t.type !== 'select')"
                         :key="t.type"
-                        :label="t.label"
+                        :label="t.label + ' · ' + t.type"
                         :value="t.type"
                       />
                     </el-select>
@@ -857,6 +865,51 @@
                   >
                     <span class="removed-plus">＋</span>{{ g }}
                   </span>
+                </div>
+                <!-- XMC@4.7 简略视图：点两个标签交换，或用 ‹ › 微调，也能拖动 -->
+                <div class="quick-order">
+                  <div class="qo-title">
+                    快速排序
+                    <span>点两个标签交换位置 · ‹ › 微调一位 · 支持拖动</span>
+                  </div>
+                  <div class="qo-list">
+                    <div
+                      v-for="(item, index) in groupOrder"
+                      :key="'qo-' + item"
+                      class="qo-chip"
+                      :class="{
+                        'is-selected': quickSelected === index,
+                        'is-active': dragIndex === index,
+                        'is-over': dragOverIndex === index && dragIndex !== index,
+                      }"
+                      draggable="true"
+                      @dragstart="onDragStart(index, $event)"
+                      @dragover.prevent="onDragOver(index)"
+                      @dragenter.prevent="onDragOver(index)"
+                      @drop.prevent="onDrop(index)"
+                      @dragend="onDragEnd"
+                    >
+                      <button
+                        class="qo-arrow"
+                        :disabled="index === 0"
+                        title="上移一位"
+                        @click.stop="quickMove(index, -1)"
+                      >
+                        ‹
+                      </button>
+                      <span class="qo-name" :title="item" @click="quickPick(index)">
+                        <em>{{ index + 1 }}</em>{{ shortGroupName(item) }}
+                      </span>
+                      <button
+                        class="qo-arrow"
+                        :disabled="index === groupOrder.length - 1"
+                        title="下移一位"
+                        @click.stop="quickMove(index, 1)"
+                      >
+                        ›
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -906,7 +959,7 @@
                       <el-option
                         v-for="t in GROUP_TYPES"
                         :key="t.type"
-                        :label="t.label"
+                        :label="t.label + ' · ' + t.type"
                         :value="t.type"
                       />
                     </el-select>
@@ -1394,7 +1447,7 @@
       <div v-else class="pv-body">
         <div class="pv-stats">
           <div class="pv-stat">
-            <b>{{ previewData.proxyCount }}</b><span>节点</span>
+            <b>{{ previewData.isDynamic ? '动态' : previewData.proxyCount }}</b><span>节点</span>
           </div>
           <div class="pv-stat">
             <b>{{ previewData.groups.length }}</b><span>策略组</span>
@@ -1408,6 +1461,25 @@
           <div class="pv-stat">
             <b>{{ previewData.port }}</b><span>端口</span>
           </div>
+        </div>
+
+        <div class="pv-section">
+          <div class="pv-sec-title">节点</div>
+          <div v-if="previewData.nodeNames.length" class="pv-tags">
+            <span
+              v-for="(n, i) in previewData.nodeNames.slice(0, 40)"
+              :key="i"
+              class="pv-tag"
+              >{{ n }}</span
+            >
+            <span v-if="previewData.nodeNames.length > 40" class="pv-tag pv-more">
+              …另 {{ previewData.nodeNames.length - 40 }} 个
+            </span>
+          </div>
+          <div v-else-if="previewData.isDynamic" class="pv-empty">
+            在线更新模式：节点由下方订阅源实时拉取，数量以客户端拉取结果为准。下方「节点来源」即为节点清单入口。
+          </div>
+          <div v-else class="pv-empty">未发现节点</div>
         </div>
 
         <div class="pv-section">
@@ -1425,7 +1497,13 @@
               <span class="pv-g-count">{{ g.members.length }} 个成员</span>
             </div>
             <div class="pv-g-members">
-              <span v-for="m in g.members.slice(0, 8)" :key="m" class="pv-tag">
+              <span
+                v-for="m in g.members.slice(0, 8)"
+                :key="m"
+                class="pv-tag"
+                :class="{ 'pv-member-use': g.uses.indexOf(m) !== -1 }"
+                :title="g.uses.indexOf(m) !== -1 ? '订阅节点源（provider）' : m"
+              >
                 {{ m }}
               </span>
               <span v-if="g.members.length > 8" class="pv-tag pv-more">
@@ -1459,7 +1537,8 @@
               >
                 <b>{{ p.name }}</b>
                 <span>{{ p.type }}</span>
-                <span>{{ p.interval }}s</span>
+                <span>{{ intervalLabel(p.interval) }}</span>
+                <span class="pv-source-url" :title="p.url">{{ p.url }}</span>
               </div>
             </div>
           </div>
@@ -1669,6 +1748,8 @@ export default {
       // 拖动排序状态
       dragIndex: -1,
       dragOverIndex: -1,
+      // 简略视图快速排序：当前选中的标签索引
+      quickSelected: -1,
       // ===== XMC@4.0 双模式 & 可配置项 =====
       // 生成模式：static 静态快照 / online 在线更新（proxy-providers）
       configMode: "static",
@@ -2685,6 +2766,10 @@ export default {
           ...dataModel.MaoProxyList,
           ...regionGroupNames,
           ...extraGroupNames,
+          // 自定义混合策略组也纳入排序（返回上一步重进时不再丢失）
+          ...dataModel.customGroups
+            .map((g) => (g.name || "").trim())
+            .filter(Boolean),
         ];
 
         dataModel.removedGroups = [];
@@ -2835,9 +2920,36 @@ export default {
       const [moved] = list.splice(from, 1);
       list.splice(index, 0, moved);
       dataModel.groupOrder = list;
+      dataModel.quickSelected = -1;
       resetDrag();
     };
     let onDragEnd = () => resetDrag();
+
+    /* 简略视图快速排序 */
+    let shortGroupName = (name) =>
+      String(name || "")
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "")
+        .replace(/^[US]\./i, "")
+        .trim() || name;
+    let quickMove = (index, step) => {
+      const target = index + step;
+      if (target < 0 || target >= dataModel.groupOrder.length) return;
+      moveGroup(index, step);
+      dataModel.quickSelected = -1;
+    };
+    let quickPick = (index) => {
+      const sel = dataModel.quickSelected;
+      if (sel === -1) {
+        dataModel.quickSelected = index;
+        return;
+      }
+      if (sel === index) {
+        dataModel.quickSelected = -1;
+        return;
+      }
+      moveGroup(sel, index - sel);
+      dataModel.quickSelected = -1;
+    };
 
     /* 第五步配置预览：生成结果 / 导入的原始配置（可视化标签，不展示源码） */
     let getPreviewText = () => {
@@ -2848,8 +2960,24 @@ export default {
     };
     let groupTypeLabel = (t) => {
       const hit = GROUP_TYPES.find((g) => g.type === t);
-      return hit ? hit.label : t || "select";
+      return hit ? `${t} · ${hit.label}` : t || "select";
     };
+    // 秒 → 易读时长（自动更新间隔的小时换算）
+    let intervalLabel = (seconds) => {
+      if (seconds === "-" || seconds === undefined || seconds === null)
+        return "-";
+      const n = Number(seconds);
+      if (!isFinite(n) || n <= 0) return "仅首次拉取";
+      if (n < 3600) {
+        const m = Math.round((n / 60) * 100) / 100;
+        return `${m} 分钟`;
+      }
+      const h = Math.round((n / 3600) * 100) / 100;
+      return `${h} 小时`;
+    };
+    let providerIntervalHours = computed(() =>
+      intervalLabel(dataModel.providerInterval)
+    );
     let previewData = computed(() => {
       const text = getPreviewText();
       if (!text || text.indexOf("（暂无") === 0) {
@@ -2869,11 +2997,17 @@ export default {
         return { error: "配置内容不是有效的映射结构" };
       }
       const groups = Array.isArray(cfg["proxy-groups"])
-        ? cfg["proxy-groups"].map((g) => ({
-            name: g && g.name ? g.name : "(未命名)",
-            type: g && g.type ? g.type : "select",
-            members: g && Array.isArray(g.proxies) ? g.proxies : [],
-          }))
+        ? cfg["proxy-groups"].map((g) => {
+            // 在线模式用 use 引用 provider，静态模式用 proxies 引用节点，两者都要展示
+            const direct = g && Array.isArray(g.proxies) ? g.proxies : [];
+            const used = g && Array.isArray(g.use) ? g.use : [];
+            return {
+              name: g && g.name ? g.name : "(未命名)",
+              type: g && g.type ? g.type : "select",
+              members: Array.from(new Set(direct.concat(used))),
+              uses: used,
+            };
+          })
         : [];
       const rules = Array.isArray(cfg.rules)
         ? cfg.rules.map((r) => (typeof r === "string" ? r : String(r)))
@@ -2887,6 +3021,7 @@ export default {
           name,
           type: (p && p.type) || "http",
           interval: p && p.interval !== undefined ? p.interval : "-",
+          url: (p && p.url) || "",
         })
       );
       const ruleProviders = asEntries(cfg["rule-providers"]).map(
@@ -2911,9 +3046,14 @@ export default {
         const ns = cfg.dns.nameserver;
         advanced["DNS"] = Array.isArray(ns) ? ns.join(", ") : String(ns);
       }
+      const nodeNames = Array.isArray(cfg.proxies)
+        ? cfg.proxies.map((p) => (p && p.name ? p.name : "(未命名)"))
+        : [];
       return {
         error: "",
-        proxyCount: Array.isArray(cfg.proxies) ? cfg.proxies.length : 0,
+        proxyCount: nodeNames.length,
+        nodeNames,
+        isDynamic: nodeNames.length === 0 && proxyProviders.length > 0,
         groups,
         rules,
         proxyProviders,
@@ -3432,10 +3572,22 @@ export default {
     // 自定义策略组名称变更时，实时同步到顺序表，便于排序与规则目标绑定
     watch(
       () => dataModel.customGroups.map((g) => g.name).join("|"),
-      () => {
-        dataModel.customGroups.forEach((g) => {
-          const n = (g.name || "").trim();
-          if (n && dataModel.groupOrder.indexOf(n) === -1)
+      (val, oldVal) => {
+        const names = String(val || "")
+          .split("|")
+          .map((n) => n.trim())
+          .filter(Boolean);
+        const oldNames = String(oldVal || "")
+          .split("|")
+          .map((n) => n.trim())
+          .filter(Boolean);
+        // 改名：先清掉旧名称，避免排序表里留下不存在的组
+        oldNames.forEach((n) => {
+          if (names.indexOf(n) === -1)
+            dataModel.groupOrder = dataModel.groupOrder.filter((x) => x != n);
+        });
+        names.forEach((n) => {
+          if (dataModel.groupOrder.indexOf(n) === -1)
             dataModel.groupOrder.push(n);
         });
       }
@@ -3465,6 +3617,9 @@ export default {
       createCLash,
       doGenerate,
       moveGroup,
+      quickMove,
+      quickPick,
+      shortGroupName,
       onDragStart,
       onDragOver,
       onListDragOver,
@@ -3472,6 +3627,8 @@ export default {
       onDragEnd,
       getPreviewText,
       groupTypeLabel,
+      intervalLabel,
+      providerIntervalHours,
       previewData,
       applyNodeRename,
       goStep,
@@ -5349,6 +5506,12 @@ export default {
   color: #d97706;
   font-weight: 600;
 }
+.container-content .online-hours {
+  font-size: 12px;
+  color: #4f46e5;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .container-content .adv-row > .el-input {
   flex: 0 0 190px;
   width: 190px;
@@ -5417,6 +5580,94 @@ export default {
   }
   .removed-plus {
     font-weight: 700;
+  }
+}
+.container-content .quick-order {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid #e6ebf7;
+  border-radius: 12px;
+  background: #fbfcff;
+}
+.container-content .qo-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+  span {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: #94a3b8;
+  }
+}
+.container-content .qo-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.container-content .qo-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #dbe3f5;
+  border-radius: 9px;
+  background: #fff;
+  overflow: hidden;
+  transition: all 0.15s ease;
+  &:hover {
+    border-color: #a5b4fc;
+    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.1);
+  }
+  &.is-selected {
+    border-color: #4f46e5;
+    background: #eef2ff;
+    box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.16);
+  }
+  &.is-active {
+    opacity: 0.45;
+  }
+  &.is-over {
+    border-color: #4f46e5;
+    background: #eef2ff;
+  }
+}
+.container-content .qo-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+  color: #475569;
+  cursor: pointer;
+  white-space: nowrap;
+  em {
+    font-style: normal;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #4f46e5;
+  }
+}
+.container-content .qo-arrow {
+  flex: none;
+  width: 22px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    background: #eef2ff;
+    color: #4f46e5;
+  }
+  &:disabled {
+    opacity: 0.25;
+    cursor: not-allowed;
   }
 }
 .container-content .advanced-toggle {
@@ -6112,6 +6363,11 @@ export default {
     flex-wrap: wrap;
     gap: 6px;
   }
+  .pv-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
   .pv-tag {
     display: inline-block;
     max-width: 190px;
@@ -6124,6 +6380,11 @@ export default {
     background: #fff;
     color: #475569;
     font-size: 11.5px;
+  }
+  .pv-member-use {
+    border-color: #c7d2fe;
+    background: #eef2ff;
+    color: #4338ca;
   }
   .pv-more {
     border-style: dashed;
@@ -6165,6 +6426,15 @@ export default {
     b {
       flex: 1 1 auto;
       color: #334155;
+    }
+    .pv-source-url {
+      flex: 0 1 45%;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #94a3b8;
+      font-size: 11px;
     }
   }
   .pv-advanced {
