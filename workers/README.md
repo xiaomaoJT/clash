@@ -403,7 +403,35 @@ curl -X DELETE "https://xiaomao-clash-sub.<你的账号>.workers.dev/admin/mytem
   -H "X-Admin-Token: xmc-admin-2026"
 ```
 
-没有设置 token 时去掉 `X-Admin-Token` 头即可。删掉后客户端访问 `/mytemplate` 会 404，订阅失效。
+没有设置 token 时直接去掉 `X-Admin-Token` 头，三套写法如下。CMD：
+
+```bat
+curl.exe -X DELETE "https://xiaomao-clash-sub.<你的账号>.workers.dev/admin/mytemplate"
+```
+
+PowerShell：
+
+```powershell
+Invoke-RestMethod -Method Delete -Uri "https://xiaomao-clash-sub.<你的账号>.workers.dev/admin/mytemplate"
+```
+
+bash：
+
+```bash
+curl -X DELETE "https://xiaomao-clash-sub.<你的账号>.workers.dev/admin/mytemplate"
+```
+
+成功返回 `{ "ok": true, "deleted": "mytemplate" }`。
+
+**验证是否删干净**（三种终端通用，浏览器直接打开也可以）：
+
+```bat
+curl.exe "https://xiaomao-clash-sub.<你的账号>.workers.dev/mytemplate?raw=1"
+```
+
+返回 404 或「配置不存在」即表示删除成功。删掉后客户端那条订阅也会失效，记得在客户端里同步删掉对应的订阅条目。
+
+> 如果以后只是想换 key 名（比如从 `mytemplate` 换成 `phone`），不用先删旧的：直接 POST 到 `/admin/phone` 写入新配置，再把客户端订阅地址改成 `/phone` 即可。
 
 ### 2. 删除整个 Worker（订阅地址失效）
 
