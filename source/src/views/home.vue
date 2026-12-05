@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.8</span>
+          <span class="hero-badge">XMC@4.9</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -939,7 +939,7 @@
               <div class="input-content">
                 <div class="cg-hint">
                   自由组合「策略组 + 节点」生成一个新策略，例如把
-                  <code>⚡U.自动选择</code> + <code>🇭🇰U.香港策略</code> + <code>🇯🇵U.日本策略</code>
+                  <code>🏳️‍🌈U.全部节点</code> + <code>🇭🇰U.香港策略</code> + <code>🇯🇵U.日本策略</code>
                   拼成一个组。成员来自当前已启用的策略组与全部节点。
                 </div>
                 <div
@@ -1304,8 +1304,8 @@
             <div class="ts-body">
               <div class="ts-title">挑选策略</div>
               <div class="ts-text">
-                按需勾选地区组、功能组（自动选择 / 故障转移 / 负载均衡 / 链式代理）与用途组（流媒体 / AI / 下载 / 电报 / 游戏）。
-                还可在步骤三用<span class="ts-em">自定义混合策略组</span>，把「自动选择 + 香港节点 + 日本节点」拼成新组。
+                按需勾选地区组、功能组（故障转移 / 负载均衡 / 链式代理）与用途组（流媒体 / AI / 下载 / 电报 / 游戏）。自动选节点由内置的「🏳️‍🌈U.全部节点」负责，无需重复添加。
+                还可在步骤三用<span class="ts-em">自定义混合策略组</span>，把「全部节点 + 香港节点 + 日本节点」拼成新组。
               </div>
             </div>
           </div>
