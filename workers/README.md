@@ -268,6 +268,10 @@ XMC 页面生成配置后**不会自动同步到 Worker**。每次改动都要�
 
 调试时用 `GET /mytemplate?raw=1` 看 KV 里的真实内容（不拉机场流量头）。
 
+> 给**已有 key** 补字段（例如 `headers`）时，也用第三节的 `POST /admin/<key>` 覆盖，
+> 不建议用 `wrangler kv key put`：CLI 写入后读取端可能有延迟，管理接口写入即时生效。
+> wrangler 4 查看 KV 必须加 `--remote`，否则会读到空列表。
+
 ---
 
 ## 六、接口一览
@@ -364,7 +368,7 @@ wrangler kv namespace list
 
 ```bash
 wrangler deployments list              # 能看到已有的 xiaomao-clash-sub 部署
-wrangler kv key list --binding CONFIGS # 能看到 mytemplate 等 key
+wrangler kv key list --binding CONFIGS --remote # 能看到 xiaomaoflclash 等 key
 ```
 
 上面两条能列出东西，说明新电脑已经接管了原来的 Worker。**代码没改就不需要重新
@@ -397,8 +401,8 @@ wrangler secret put ADMIN_TOKEN
 先列出所有 key，再删掉不要的：
 
 ```bash
-wrangler kv key list --binding CONFIGS
-wrangler kv key delete mytemplate --binding CONFIGS
+wrangler kv key list --binding CONFIGS --remote
+wrangler kv key delete mytemplate --binding CONFIGS --remote
 ```
 
 也可以用管理接口删除（设置了 ADMIN_TOKEN 时要带 `X-Admin-Token` 头）。CMD：
