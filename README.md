@@ -41,16 +41,9 @@
 
 #### 线上体验地址：[xiaomao-clash](https://xiaomao-clash.pages.dev/)
 
-> 访问量：站点托管在 **Cloudflare Pages 免费版**，静态资源请求与带宽**不限量**，可放心分享给他人，不会有流量费用或因访问量过大而停服。订阅地址与节点数据只在你的浏览器本地处理，不会上传到服务器。若访问异常，先关闭系统代理或换网络重试；也可直接下载本仓库，解压后用浏览器打开 `xiaomao-clash/index.html`（或将 `index.html` 拖至浏览器标签栏）——成品无需构建、无需安装 Node.js，支持本地离线访问；页面空白请换用 Chrome 等新版浏览器。
-
-> 免费额度参考：静态请求 / 带宽不限量；每月 500 次构建（同时 1 个，单次 20 分钟）；每站最多 20,000 个文件、单文件 25 MiB；每账号 100 个项目、每项目 100 个自定义域名。XMC 只用静态托管，不跑 Pages Functions，因此不受 Workers 每日 10 万次请求的限制。
-
-#### 🔒 分享边界（重要）
-
-- ✅ **在线生成器地址可以放心分享**：`https://xiaomao-clash.pages.dev/` 是纯静态页面，订阅链接与配置只在浏览器本地处理，不会上传到服务器。
-- ⚠️ **Worker 订阅地址不要公开发布**：它返回的 YAML 里含 `proxy-providers.url`（带机场订阅 token），拿到订阅地址的人即可提取并复用你的机场链接，可能触发限速或共享封禁。给朋友用请让对方填自己的机场订阅，不要把自己的订阅地址发到群里。
-- ⚠️ **粘贴订阅链接时别信任第三方 CORS 代理**：纯静态页面解析订阅需自备 CORS 代理前缀，填了不明代理等于把订阅链接交给对方。推荐改用「上传配置文件」，或本地 `npm run serve` 走内置代理。
-- 🔑 **token 一旦外泄**：立即去机场后台重置订阅链接；Worker 管理令牌用 `wrangler secret put ADMIN_TOKEN` 重设。未设置令牌时写接口已禁用（返回 401），这是刻意的安全默认值。
+> **纯静态体验站**：配置生成、节点改名 / 分组等全部在浏览器本地完成，**数据不上传、不留存，完整本地化，不会泄漏**。静态页面受跨域限制，**订阅链接解析用不了**，要用该功能请本地起服务：`cd source && npm run serve`。也可下载仓库直接用浏览器打开 `xiaomao-clash/index.html` 离线使用（无需 Node / 构建，建议 Chrome）。静态请求与带宽不限量，可放心分享。
+>
+> ⚠️ **Worker 订阅地址不要公开发布**：YAML 内含机场订阅 token；token 泄露请立即去机场后台重置链接。
 
 ---
 
@@ -163,22 +156,6 @@ npm run build
 
 ---
 
-##### 🎟 Github Stats
-
-<div align="left">
-<img src="https://github-readme-stats.vercel.app/api?username=xiaomaoJT&show_icons=true&count_private=true&hide_border=true" align="center" style="height:180px;" />
-</div>
-
----
-
-##### 🎟 Visitor Counter
-
-<div align="left">
-<img src="https://komarev.com/ghpvc/?username=xiaomaoJT&&style=flat-square" align="center" />
-</div>
-
----
-
 #### 🎟 ***声明***
 
 - 此项目中仅用于学习研究，不保证其合法性、准确性、有效性，请根据情况自行判断，本人对此不承担任何保证责任。
@@ -233,16 +210,9 @@ A config generator for XiaoMao_Clash.
 
 #### Live demo: [xiaomao-clash](https://xiaomao-clash.pages.dev/)
 
-> Traffic: the site runs on **Cloudflare Pages Free**, where static requests and bandwidth are **unlimited** — share the link freely, with no bandwidth charges and no risk of going down from heavy traffic. Subscription URLs and node data are processed entirely in your browser and never uploaded. If the page fails to load, disable your system proxy or try another network; alternatively, download this repository and open `xiaomao-clash/index.html` in your browser (or drag the file into a browser tab). The prebuilt site needs no build step and no Node.js, and works fully offline. Use a modern browser such as Chrome — older kernels may show a blank page.
-
-> Free-tier limits: unlimited static requests and bandwidth; 500 builds/month (1 concurrent, 20-minute timeout); up to 20,000 files per site and 25 MiB per file; 100 projects per account and 100 custom domains per project. XMC uses static hosting only — no Pages Functions — so the Workers quota of 100,000 requests/day does not apply.
-
-#### 🔒 Sharing boundaries (important)
-
-- ✅ **The generator URL is safe to share**: `https://xiaomao-clash.pages.dev/` is a purely static page; subscription links and configs are processed locally in the browser and never uploaded.
-- ⚠️ **Do not publish the Worker subscription URL**: the YAML it returns contains `proxy-providers.url` with your airport subscription token. Anyone with the URL can extract and reuse your airport link, risking rate limits or account bans. Let friends use their own airport subscription instead.
-- ⚠️ **Do not trust third-party CORS proxies** when pasting a subscription URL: the static page needs a CORS proxy prefix, and an unknown proxy sees your subscription link. Prefer "upload config file" or local `npm run serve`, which uses the built-in proxy.
-- 🔑 **If a token leaks**: reset the subscription link in your airport panel immediately, and rotate the Worker admin token with `wrangler secret put ADMIN_TOKEN`. Without that token, write access is disabled (HTTP 401) by design.
+> **Static demo only**: config generation, node renaming / grouping, etc. all run locally in your browser — **nothing is uploaded or stored, fully local, no data leakage**. Subscription URL parsing does not work on a static page (CORS); to use it, run a local server: `cd source && npm run serve`. You can also download the repo and open `xiaomao-clash/index.html` offline (no Node / build needed, Chrome recommended). Static requests and bandwidth are unlimited, so share the link freely.
+>
+> ⚠️ **Never publish the Worker subscription URL**: its YAML contains your airport subscription token. Reset the link in your airport panel immediately if it leaks.
 
 ---
 
@@ -352,22 +322,6 @@ npm run build
 ---
 
 #### Report issues in this repository.
-
----
-
-##### 🎟 Github Stats
-
-<div align="left">
-<img src="https://github-readme-stats.vercel.app/api?username=xiaomaoJT&show_icons=true&count_private=true&hide_border=true" align="center" style="height:180px;" />
-</div>
-
----
-
-##### 🎟 Visitor Counter
-
-<div align="left">
-<img src="https://komarev.com/ghpvc/?username=xiaomaoJT&&style=flat-square" align="center" />
-</div>
 
 ---
 
