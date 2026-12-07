@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.11</span>
+          <span class="hero-badge">XMC@4.12</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -1622,6 +1622,8 @@ import {
   applyProviderNodeFilter,
 } from "./yamlJs/yamlModel";
 import { dumpByFormat } from "./yamlJs/dumpModel";
+// XMC@4.12 GitHub / Google 分流组默认进入「已移除」区（规则集也已默认不勾选），需要时可点击恢复
+const DEFAULT_REMOVED_GROUPS = ["🦉S.GitHub服务", "🌈S.谷歌服务"];
 export default {
   name: "Home",
   components: {
@@ -1766,8 +1768,8 @@ export default {
       healthInterval: 600,
       healthTimeout: 5000,
       tolerance: 100,
-      // 已移除的固定策略组（响应式，可恢复）
-      removedGroups: [],
+      // 已移除的固定策略组（响应式，可恢复）；GitHub/Google 默认不参与分流
+      removedGroups: [...DEFAULT_REMOVED_GROUPS],
       // 规则集勾选（默认全部启用）
       // XMC 默认分流：GitHub / Google 不预选，需要时再手动启用
       enabledRules: RULE_SETS.filter(
@@ -2766,6 +2768,8 @@ export default {
             return def ? extraGroupName(def) : null;
           })
           .filter(Boolean);
+        // XMC@4.12 GitHub/Google 默认进入「已移除」区，不参与排序与分流
+        dataModel.removedGroups = [...DEFAULT_REMOVED_GROUPS];
         dataModel.groupOrder = [
           ...dataModel.MaoProxyList,
           ...regionGroupNames,
@@ -2774,9 +2778,7 @@ export default {
           ...dataModel.customGroups
             .map((g) => (g.name || "").trim())
             .filter(Boolean),
-        ];
-
-        dataModel.removedGroups = [];
+        ].filter((n) => dataModel.removedGroups.indexOf(n) === -1);
         setTimeout(() => {
           dataModel.loading = false;
           dataModel.activeStep = 3;
@@ -2812,7 +2814,8 @@ export default {
     let toggleRule = (name) => {
       const list = dataModel.enabledRules.slice();
       const idx = list.indexOf(name);
-      if (idx === -1) list.push(name);
+      const enabling = idx === -1;
+      if (enabling) list.push(name);
       else list.splice(idx, 1);
       list.sort((a, b) => {
         const ai = RULE_SETS.findIndex((r) => r.name === a);
@@ -2820,6 +2823,12 @@ export default {
         return ai - bi;
       });
       dataModel.enabledRules = list;
+      // XMC@4.12 勾选 GitHub / Google 规则集时自动恢复对应策略组，避免规则集生效但目标组被删
+      if (enabling) {
+        const group = { GitHub: "🦉S.GitHub服务", Google: "🌈S.谷歌服务" }[name];
+        if (group && dataModel.removedGroups.indexOf(group) !== -1)
+          restoreMaoProxy(group);
+      }
     };
 
     // 自定义混合策略组：新增 / 删除
