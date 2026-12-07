@@ -39,9 +39,11 @@
 
 ---
 
-#### 线上体验地址：[xiaomao-clash](https://static-mp-4c1955c1-4e3f-4ed7-9f2b-ea2165e28195.next.bspapp.com/xiaomao-clash/index.html#/)
+#### 线上体验地址：[xiaomao-clash](https://xiaomao-clash.pages.dev/)
 
-> 须知：因 XMC 所部署的为临时测试服务器，无法承受大规模的 IP 访问，若访问时出现错误，请稍后再试。也可直接下载本仓库，解压后用浏览器打开 `xiaomao-clash/index.html`（或将 `index.html` 拖至浏览器标签栏）——成品无需构建、无需安装 Node.js，支持本地离线访问；页面空白请换用 Chrome 等新版浏览器。感谢您的支持与理解。
+> 访问量：站点托管在 **Cloudflare Pages 免费版**，静态资源请求与带宽**不限量**，可放心分享给他人，不会有流量费用或因访问量过大而停服。订阅地址与节点数据只在你的浏览器本地处理，不会上传到服务器。若访问异常，先关闭系统代理或换网络重试；也可直接下载本仓库，解压后用浏览器打开 `xiaomao-clash/index.html`（或将 `index.html` 拖至浏览器标签栏）——成品无需构建、无需安装 Node.js，支持本地离线访问；页面空白请换用 Chrome 等新版浏览器。
+
+> 免费额度参考：静态请求 / 带宽不限量；每月 500 次构建（同时 1 个，单次 20 分钟）；每站最多 20,000 个文件、单文件 25 MiB；每账号 100 个项目、每项目 100 个自定义域名。XMC 只用静态托管，不跑 Pages Functions，因此不受 Workers 每日 10 万次请求的限制。
 
 ---
 
@@ -221,9 +223,11 @@ A config generator for XiaoMao_Clash.
 
 ---
 
-#### Live demo: [xiaomao-clash](https://static-mp-4c1955c1-4e3f-4ed7-9f2b-ea2165e28195.next.bspapp.com/xiaomao-clash/index.html#/)
+#### Live demo: [xiaomao-clash](https://xiaomao-clash.pages.dev/)
 
-> Note: XMC runs on a temporary test server that cannot handle heavy traffic. If you see errors, please retry later, or simply download this repository and open `xiaomao-clash/index.html` in your browser (or drag the file into a browser tab). The prebuilt site needs no build step and no Node.js, and works fully offline. Use a modern browser such as Chrome — older kernels may show a blank page. Thanks for your support.
+> Traffic: the site runs on **Cloudflare Pages Free**, where static requests and bandwidth are **unlimited** — share the link freely, with no bandwidth charges and no risk of going down from heavy traffic. Subscription URLs and node data are processed entirely in your browser and never uploaded. If the page fails to load, disable your system proxy or try another network; alternatively, download this repository and open `xiaomao-clash/index.html` in your browser (or drag the file into a browser tab). The prebuilt site needs no build step and no Node.js, and works fully offline. Use a modern browser such as Chrome — older kernels may show a blank page.
+
+> Free-tier limits: unlimited static requests and bandwidth; 500 builds/month (1 concurrent, 20-minute timeout); up to 20,000 files per site and 25 MiB per file; 100 projects per account and 100 custom domains per project. XMC uses static hosting only — no Pages Functions — so the Workers quota of 100,000 requests/day does not apply.
 
 ---
 

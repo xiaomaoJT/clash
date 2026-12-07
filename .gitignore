@@ -11,6 +11,7 @@ node_modules
 workers/config.json
 workers/XiaoMao_Clash*.yaml
 workers/.wrangler/
+/.wrangler/
 
 # Log files
 npm-debug.log*
