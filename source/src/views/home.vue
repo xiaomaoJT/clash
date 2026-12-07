@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.12</span>
+          <span class="hero-badge">XMC@4.13</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -1595,7 +1595,6 @@ import {
   onMounted,
   watch,
 } from "vue";
-import { useRouter } from "vue-router";
 import { ElMessage, ElNotification } from "element-plus";
 import {
   REGION_DEFS,
@@ -1624,13 +1623,14 @@ import {
 import { dumpByFormat } from "./yamlJs/dumpModel";
 // XMC@4.12 GitHub / Google 分流组默认进入「已移除」区（规则集也已默认不勾选），需要时可点击恢复
 const DEFAULT_REMOVED_GROUPS = ["🦉S.GitHub服务", "🌈S.谷歌服务"];
+// XMC@4.13 地区组默认排序：香港、日本置顶，其余保持订阅中的原有顺序
+const PINNED_REGION_STRATEGIES = ["香港策略", "日本策略"];
 export default {
   name: "Home",
   components: {
     Codemirror,
   },
   setup(props, ctx) {
-    const router = useRouter();
     const { proxy } = getCurrentInstance();
 
     const yaml = require("js-yaml");
@@ -1842,6 +1842,10 @@ export default {
         firstLineNumber: 1,
       },
     });
+
+    // XMC@4.13「重新开始」用的初始快照：显式还原全部字段，避免依赖页面重载
+    const initialDataSnapshot = JSON.parse(JSON.stringify(data));
+    const initialDataModelSnapshot = JSON.parse(JSON.stringify(dataModel));
 
     let resourceList = [];
     // 地区节点卡片（数据驱动：有节点且策略已启用）
@@ -2753,12 +2757,22 @@ export default {
           "🎲S.手动选择",
           "🏳️‍🌈U.全部节点",
         ];
-        const regionGroupNames = dataModel.finishProxyList
+        const allRegionGroupNames = dataModel.finishProxyList
           .map((el) => {
             const def = REGION_DEFS.find((r) => r.strategy === el);
             return def ? def.flag + "U." + el : null;
           })
           .filter(Boolean);
+        // XMC@4.13 香港、日本置顶，其余按订阅原顺序摆放
+        const regionGroupNames = [
+          ...PINNED_REGION_STRATEGIES.map((s) => {
+            const def = REGION_DEFS.find((r) => r.strategy === s);
+            return def ? def.flag + "U." + s : null;
+          }).filter((n) => n && allRegionGroupNames.indexOf(n) !== -1),
+          ...allRegionGroupNames.filter(
+            (n) => !PINNED_REGION_STRATEGIES.some((s) => n.endsWith("U." + s))
+          ),
+        ];
         const extraGroupNames = dataModel.finishProxyList
           .filter((el) => EXTRA_STRATEGIES.indexOf(el) !== -1)
           .map((el) => {
@@ -3516,16 +3530,19 @@ export default {
       }
     };
 
-    //页面重载
+    // XMC@4.13 重新开始：显式还原所有表单字段，不依赖页面重载（重载常被浏览器/预览环境拦截）
     let goBack = () => {
-      dataModel.loading = true;
-      setTimeout(() => {
-        dataModel.loading = false;
-        dataModel.activeStep = 0;
-      }, 500);
+      Object.assign(data, JSON.parse(JSON.stringify(initialDataSnapshot)));
+      Object.assign(dataModel, JSON.parse(JSON.stringify(initialDataModelSnapshot)));
+      resourceList = [];
+      checkList = [];
+      nodeList = [];
+      nodeResourceList = [];
+      dataModel.activeStep = 0;
+      dataModel.maxStep = 0;
+      // JSON 快照会把 Infinity 序列化为 null，单独还原编辑器配置
+      dataModel.cmOptionsYaml.viewportMargin = Infinity;
       goTop();
-      window.location.reload()
-      router.go(0);
     };
 
     let goTop = () => {
