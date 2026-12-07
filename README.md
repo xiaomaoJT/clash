@@ -45,6 +45,13 @@
 
 > 免费额度参考：静态请求 / 带宽不限量；每月 500 次构建（同时 1 个，单次 20 分钟）；每站最多 20,000 个文件、单文件 25 MiB；每账号 100 个项目、每项目 100 个自定义域名。XMC 只用静态托管，不跑 Pages Functions，因此不受 Workers 每日 10 万次请求的限制。
 
+#### 🔒 分享边界（重要）
+
+- ✅ **在线生成器地址可以放心分享**：`https://xiaomao-clash.pages.dev/` 是纯静态页面，订阅链接与配置只在浏览器本地处理，不会上传到服务器。
+- ⚠️ **Worker 订阅地址不要公开发布**：它返回的 YAML 里含 `proxy-providers.url`（带机场订阅 token），拿到订阅地址的人即可提取并复用你的机场链接，可能触发限速或共享封禁。给朋友用请让对方填自己的机场订阅，不要把自己的订阅地址发到群里。
+- ⚠️ **粘贴订阅链接时别信任第三方 CORS 代理**：纯静态页面解析订阅需自备 CORS 代理前缀，填了不明代理等于把订阅链接交给对方。推荐改用「上传配置文件」，或本地 `npm run serve` 走内置代理。
+- 🔑 **token 一旦外泄**：立即去机场后台重置订阅链接；Worker 管理令牌用 `wrangler secret put ADMIN_TOKEN` 重设。未设置令牌时写接口已禁用（返回 401），这是刻意的安全默认值。
+
 ---
 
 #### ✨ 为什么需要 XMC@4.2
@@ -64,7 +71,7 @@ XMC@4.2 用「双模式 + Workers 中转」一次性解决：生成器产出带 
 | 能力 | 说明 |
 |---|---|
 | 🔁 **静态快照 / 在线更新双模式** | 静态模式保留老用法（节点展开、前端改名/分组）；在线模式节点由 `proxy-providers` 运行时拉取，机场增删节点自动同步，一次生成长期可用 |
-| ☁️ **Cloudflare Workers 订阅中转** | 配置以订阅 URL 加入客户端 → 获得「同步」；Worker 透传 `subscription-userinfo` → 流量/到期正常显示。机场地址只存 KV，不暴露给客户端 |
+| ☁️ **Cloudflare Workers 订阅中转** | 配置以订阅 URL 加入客户端 → 获得「同步」；Worker 透传 `subscription-userinfo` → 流量/到期正常显示。取流量头用的 `subUrl` 只存 KV，但 YAML 正文的 `proxy-providers.url` 仍指向机场订阅（含 token）并会下发给客户端，**订阅地址不可公开分享** |
 | 🛠️ **策略组修复与补齐** | 修复「移除后无法加回」；支持 fallback 故障转移、load-balance 负载均衡、ssid 场景切换；测速地址/间隔/容差/超时可配置 |
 | ⚡ **功能型策略组（步骤2可勾选）** | 故障转移(fallback)、负载均衡(load-balance)，独立于地区分组按内核能力处理节点（手动选择、自动选择分别由内置「🎲S.手动选择」「🏳️‍🌈U.全部节点」覆盖，不再重复）；链式转发请用节点级 `dialer-proxy`，新版内核已移除 relay 组 |
 | 🎬 **特殊用途策略组（步骤2可勾选）** | 流媒体、AI服务、下载加速、电报、游戏，配合规则集目标绑定实现按用途分流 |
@@ -132,6 +139,7 @@ npm run build
 - [更新概览图](./docs/update-overview.png)
 - [配置模板与说明](./yaml/)
 - [Workers 部署文档](./workers/README.md)
+- [使用许可（个人非商业）](./LICENSE)
 
 ---
 
@@ -229,6 +237,13 @@ A config generator for XiaoMao_Clash.
 
 > Free-tier limits: unlimited static requests and bandwidth; 500 builds/month (1 concurrent, 20-minute timeout); up to 20,000 files per site and 25 MiB per file; 100 projects per account and 100 custom domains per project. XMC uses static hosting only — no Pages Functions — so the Workers quota of 100,000 requests/day does not apply.
 
+#### 🔒 Sharing boundaries (important)
+
+- ✅ **The generator URL is safe to share**: `https://xiaomao-clash.pages.dev/` is a purely static page; subscription links and configs are processed locally in the browser and never uploaded.
+- ⚠️ **Do not publish the Worker subscription URL**: the YAML it returns contains `proxy-providers.url` with your airport subscription token. Anyone with the URL can extract and reuse your airport link, risking rate limits or account bans. Let friends use their own airport subscription instead.
+- ⚠️ **Do not trust third-party CORS proxies** when pasting a subscription URL: the static page needs a CORS proxy prefix, and an unknown proxy sees your subscription link. Prefer "upload config file" or local `npm run serve`, which uses the built-in proxy.
+- 🔑 **If a token leaks**: reset the subscription link in your airport panel immediately, and rotate the Worker admin token with `wrangler secret put ADMIN_TOKEN`. Without that token, write access is disabled (HTTP 401) by design.
+
 ---
 
 #### ✨ Why XMC@4.2
@@ -248,7 +263,7 @@ XMC@4.2 solves all of it with **dual modes + a Workers relay**: the generator em
 | Feature | Details |
 |---|---|
 | 🔁 **Static / online dual modes** | Static keeps the original behavior (nodes expanded, renaming/grouping in the browser); online pulls nodes at runtime via `proxy-providers`, so airport node changes sync automatically — generate once, use long-term |
-| ☁️ **Cloudflare Workers relay** | Add the config as a subscription URL → get the Sync button; the Worker forwards `subscription-userinfo` → traffic/expiry display normally. The airport URL stays in KV, never exposed to clients |
+| ☁️ **Cloudflare Workers relay** | Add the config as a subscription URL → get the Sync button; the Worker forwards `subscription-userinfo` → traffic/expiry display normally. The header-fetching `subUrl` stays in KV only, but the YAML's `proxy-providers.url` still points at the airport subscription (with its token) and is delivered to clients — **never share the subscription URL publicly** |
 | 🛠️ **Policy group fixes & additions** | Fixed the "removed group cannot be restored" bug; supports fallback, load-balance, and ssid groups; URL / interval / tolerance / timeout are configurable |
 | ⚡ **Functional policy groups (selectable in step 2)** | Fallback and load-balance — independent of regions, using native kernel capabilities (manual selection and auto-select are already covered by the built-in 🎲S.Manual / 🏳️‍🌈U.All Nodes groups, no duplicates); for chaining use per-node `dialer-proxy`, since newer cores removed the relay group |
 | 🎬 **Purpose-based policy groups (selectable in step 2)** | Streaming, AI services, download, Telegram, and gaming — work with rule-set target binding for purpose-based routing |
@@ -316,6 +331,7 @@ npm run build
 - [Update overview](./docs/update-overview.png)
 - [Config templates](./yaml/)
 - [Workers deployment guide](./workers/README.md)
+- [License (personal, non-commercial)](./LICENSE)
 
 ---
 

@@ -1,0 +1,35 @@
+XiaoMao Clash (XMC) 个人非商业使用许可
+Personal Non-Commercial License
+
+Copyright (c) 2026 XiaoMao
+
+中文
+----
+在遵守以下条款的前提下，任何个人可以免费使用、复制、修改和分发本软件（含源码与构建产物）：
+
+1. 仅限个人学习、研究和非商业用途。禁止将本软件或其衍生版本用于任何商业目的，
+   包括但不限于付费分发、收费服务、商业集成和以盈利为目的的再销售。
+2. 分发时须保留本许可声明、作者署名及仓库中的免责声明，并注明是否做了修改。
+3. 本软件按「原样」提供，不提供任何明示或暗示的担保，包括但不限于适销性、
+   特定用途适用性和不侵权的担保。作者不对使用本软件造成的任何损失负责。
+4. 本许可不授予使用作者姓名、商标或频道名称进行背书或推广的权利。
+5. 若本许可与仓库 README 中的「声明」冲突，以更严格者为准。
+
+English
+-------
+Any individual may use, copy, modify and distribute this software (source and
+prebuilt artifacts) free of charge, subject to the following terms:
+
+1. Personal study, research and non-commercial use only. Commercial use is
+   prohibited, including but not limited to paid distribution, paid services,
+   commercial integration and resale for profit.
+2. Redistributions must retain this license, the author attribution and the
+   disclaimer in this repository, and indicate any changes made.
+3. The software is provided "AS IS", without warranty of any kind, express or
+   implied, including but not limited to merchantability, fitness for a
+   particular purpose and non-infringement. The author is not liable for any
+   damages arising from its use.
+4. This license grants no right to use the author's name, trademarks or channel
+   names for endorsement or promotion.
+5. Where this license conflicts with the disclaimer in README, the stricter
+   term applies.

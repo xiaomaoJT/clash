@@ -63,7 +63,9 @@ function text(body, status = 200, extra = {}) {
 
 function authorized(request, env) {
   const token = env.ADMIN_TOKEN || "";
-  if (!token) return true; // 未设置管理令牌则开放（不建议公网这样用）
+  // 安全基线：未配置管理令牌时一律拒绝写入，避免公网任何人覆盖 / 删除配置。
+  // 需要写入时请先在 workers/ 目录执行 wrangler secret put ADMIN_TOKEN。
+  if (!token) return false;
   return request.headers.get("X-Admin-Token") === token;
 }
 
@@ -197,6 +199,9 @@ function handleIndex(env) {
       delete: "DELETE /admin/<key>",
     },
     adminProtected: Boolean(env.ADMIN_TOKEN),
+    notice: env.ADMIN_TOKEN
+      ? undefined
+      : "ADMIN_TOKEN 未设置，POST / DELETE /admin/<key> 已禁用；请先用 wrangler secret put ADMIN_TOKEN 配置",
   });
 }
 

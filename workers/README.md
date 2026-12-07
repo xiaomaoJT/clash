@@ -70,9 +70,9 @@ preview_id = "这里填预览 ID"
 
 > 占位符 `请替换为你的 KV namespace ID` 不换掉会部署失败。
 
-### 3. 设置管理令牌（可选，但强烈建议）
+### 3. 设置管理令牌（必须）
 
-管理接口 `POST /admin/<key>` 和 `DELETE /admin/<key>` 用来写入 / 删除配置。设置令牌后，请求必须带 `X-Admin-Token` 头；不设置则任何人都可改动你的配置。
+管理接口 `POST /admin/<key>` 和 `DELETE /admin/<key>` 用来写入 / 删除配置。Worker 采用 **fail-closed** 策略：**未设置 `ADMIN_TOKEN` 时所有写操作一律返回 401**，不会再对公网开放。要写入配置必须先设置令牌，并在请求里带 `X-Admin-Token` 头。
 
 CMD / PowerShell / bash 命令相同：
 
@@ -210,19 +210,7 @@ curl -X POST "https://xiaomao-clash-sub.<你的账号>.workers.dev/admin/mytempl
 
 ### 没有设置 ADMIN_TOKEN 时
 
-去掉 `X-Admin-Token` 头即可。CMD：
-
-```bat
-curl.exe -X POST "https://xiaomao-clash-sub.<你的账号>.workers.dev/admin/mytemplate" -H "Content-Type: application/json" --data-binary "@config.json"
-```
-
-bash：
-
-```bash
-curl -X POST "https://xiaomao-clash-sub.<你的账号>.workers.dev/admin/mytemplate" \
-  -H "Content-Type: application/json" \
-  --data-binary @config.json
-```
+写接口已关闭，不带令牌的 POST / DELETE 都会返回 **401**，需要先执行 `wrangler secret put ADMIN_TOKEN` 设置令牌再写入。访问 Worker 根地址可看到 `adminProtected: false` 和对应的提示。
 
 成功返回：
 
@@ -234,8 +222,7 @@ curl -X POST "https://xiaomao-clash-sub.<你的账号>.workers.dev/admin/mytempl
 > `-H` 不会按预期发送 `X-Admin-Token`，会报 `未授权：X-Admin-Token 不匹配`。
 > CMD 里写 `curl` 一般没问题，但统一写 `curl.exe` 更稳。
 
-想撤销令牌保护，执行 `wrangler secret delete ADMIN_TOKEN`；想恢复，重新执行
-`wrangler secret put ADMIN_TOKEN`。访问 Worker 根地址可以看到 `adminProtected` 当前是 `true` 还是 `false`。
+执行 `wrangler secret delete ADMIN_TOKEN` 会**关闭写接口**（此后 POST / DELETE 返回 401），不是恢复开放；想重新启用，执行 `wrangler secret put ADMIN_TOKEN` 设置新值即可。访问 Worker 根地址可以看到 `adminProtected` 当前是 `true` 还是 `false`。
 
 ---
 
@@ -309,12 +296,13 @@ XMC 页面生成配置后**不会自动同步到 Worker**。每次改动都要�
 
 ## 八、注意事项
 
-1. **ADMIN_TOKEN 强烈建议设置**。未设置时管理接口开放，任何人都可覆盖或删除你的配置。
+1. **ADMIN_TOKEN 必须设置**。未设置时写接口关闭（401），这是刻意的安全默认值，避免公网任何人覆盖或删除你的配置。
 2. `wrangler.toml` 里的 KV `id` / `preview_id` 必须换成你自己的，占位符无法部署。
-3. `subUrl` 只存在 KV 里，用于取流量响应头；节点更新靠 YAML 里的 `proxy-providers` 直连机场。
-4. 免费额度足够个人使用：每日 10 万次 Worker 请求、KV 读取 10 万次。
+3. `subUrl` 只存在 KV 里，用于取流量响应头；但节点更新靠 YAML 里的 `proxy-providers.url` 直连机场，机场订阅地址（含 token）会随 YAML 下发给客户端，**不要把订阅地址公开发布**。
+4. 免费额度足够个人使用：每日 10 万次 Worker 请求、KV 读取 10 万次 / 写入 1,000 次 / 存储 1 GB。
 5. 改 `subscription.js` 后重新 `wrangler deploy` 即可，KV 数据不受影响。
-6. 不同 key 互不影响，可以给手机、电脑分别建一条订阅。
+6. 不同 key 互不影响，可以给手机、电脑分别建一条订阅；但 `GET /<key>` 无鉴权，key 请用不易猜的长字符串。
+7. 如果要把服务暴露给更多人，见第十一节的加固建议。
 
 ---
 
@@ -479,3 +467,33 @@ wrangler kv namespace delete <上一步查到的 namespace ID>
 ### 4. 只删本地文件
 
 直接删除本地的 `workers/` 文件夹即可，不影响云端任何东西。
+
+---
+
+## 十一、加固与自动化建议
+
+### 1. 公开服务前的加固
+
+当前 Worker 的**读取是无鉴权的**（任何知道 key 的人都能拿到 YAML，包括里面的机场订阅 token），**写入**需要 `ADMIN_TOKEN`。想进一步降低风险：
+
+- **不要公开订阅地址**：这是最有效的一条。YAML 里的 `proxy-providers.url` 带机场 token，转发出去等于共享机场账号。
+- **key 用长随机串**：例如 `xmc_8f3a91c2d7`，不要用 `phone`、`mytemplate` 这类容易猜的名字。
+- **加 Cloudflare Rate Limiting**：在 Cloudflare 控制台选中该 Worker → 安全 / 速率限制规则，对 `/admin/*` 和订阅路径设置每 IP 每分钟上限，防止暴力猜 token 和刷量。
+- **加 Cloudflare Access（可选）**：把 `/admin/*` 放进 Access 策略，只允许指定邮箱登录，即使令牌泄露也多一道门槛。
+- **泄露后处理**：机场后台重置订阅链接 + `wrangler secret put ADMIN_TOKEN` 轮换管理令牌。
+
+### 2. 定时刷新流量头（可选）
+
+`fetch-headers.js` 抓到的 `subscription-userinfo` 是**快照**，只有重新运行脚本并重新 POST 才会更新。想让它每天自动刷新：
+
+macOS / Linux（crontab，路径按实际改）：
+
+```bash
+30 8 * * * cd /path/to/clash/workers && node fetch-headers.js && curl -sS -X POST "https://xiaomao-clash-sub.<你的账号>.workers.dev/admin/<key>" -H "Content-Type: application/json" -H "X-Admin-Token: <你的令牌>" --data-binary @config.json
+```
+
+Windows（任务计划程序）：创建每天触发的基本任务，操作选「启动程序」，程序填 `cmd.exe`，参数填 `/c "cd /d D:\project\Demo\clash\workers && node fetch-headers.js && curl.exe -X POST ... --data-binary @config.json"`。
+
+GitHub Actions：把机场订阅地址与管理令牌存进仓库 Secrets，在 workflow 里检出后运行脚本并 POST。注意 Secrets 一旦被写进 workflow 日志就无法撤回，公开仓库请谨慎 fork。
+
+> 命令行里含管理令牌，别把 crontab / 任务计划截图贴到公开地方。刷新只影响流量数字，节点列表仍由客户端按 `proxy-providers` 自动更新。
