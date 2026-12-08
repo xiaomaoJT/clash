@@ -12,7 +12,7 @@
 
 XiaoMao_Clash 自定义配置生成器。
 
-**当前版本：XMC@4.13 · 交互修正版** · 更新于 2026 年 12 月 07 日
+**当前版本：XMC@4.14 · 移动端适配版** · 更新于 2026 年 12 月 08 日
 
 ![XMC 更新概览与功能全景](./docs/update-overview.png)
 
@@ -67,6 +67,7 @@ XiaoMao_Clash 自定义配置生成器。
 | ⚙️ **高级网络配置** | 端口 / 局域网 / 模式 / 外部控制 / Secret、DNS、TUN、Sniffer 均可覆盖 |
 | 📝 **格式与解析** | 生成时可选 Clash / FLClash（行内 flow）格式；本地服务下支持粘贴订阅链接解析 |
 | 🖱️ **交互** | 拖动排序 + 快速排序、步骤条回退、可视化预览、香港 / 日本默认置顶、「重新开始」彻底清空 |
+| 📱 **移动端适配** | 手机 / 平板自动竖排布局，弹窗适配屏幕，桌面端外观不变 |
 
 ---
 
@@ -112,7 +113,7 @@ wrangler deploy
 
 XiaoMao_Clash custom config generator.
 
-**Current version: XMC@4.13 · UX Fixes Edition** · Updated 2026-12-07
+**Current version: XMC@4.14 · Mobile-Ready Edition** · Updated 2026-12-08
 
 ![XMC update overview](./docs/update-overview.png)
 
@@ -167,6 +168,7 @@ XiaoMao_Clash custom config generator.
 | ⚙️ **Advanced network options** | Port / LAN / mode / external controller / secret, DNS, TUN and Sniffer are all overridable |
 | 📝 **Format & parsing** | Choose Clash / FLClash (inline flow) output; paste a subscription URL for direct parsing when running locally |
 | 🖱️ **UX** | Drag-and-drop + quick sort, clickable steps, visual preview, HK / JP pinned first, "Restart" clears every field |
+| 📱 **Mobile-ready** | Auto-stacked layout on phones / tablets, dialogs fit the screen, desktop look unchanged |
 
 ---
 

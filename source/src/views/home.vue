@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.13</span>
+          <span class="hero-badge">XMC@4.14</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -6483,6 +6483,369 @@ export default {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+}
+
+/* ===================================================================
+   XMC@4.14 移动端响应式适配
+   放在样式表最后，确保覆盖前面所有同优先级规则（含 900px 旧断点）。
+   桌面端（>900px）完全不受影响。
+   =================================================================== */
+@media (max-width: 900px) {
+  html,
+  body,
+  #app {
+    font-size: 14px;
+  }
+  body {
+    margin: 0;
+    overflow-x: hidden;
+  }
+
+  .container-content {
+    /* 主内容区：table 布局会把宽度撑到内容宽度导致窄屏裁切，改回 block */
+    display: block !important;
+    /* 主内容区左右留白收紧 */
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    /* 内容块原有 min-width:320px 会在窄屏撑破视口 */
+    .content-input,
+    .div-steps {
+      min-width: 0 !important;
+    }
+
+    /* 顶部 Hero：竖排，按钮换行 */
+    .page-hero {
+      width: 100% !important;
+      box-sizing: border-box !important;
+      flex-direction: column !important;
+      align-items: flex-start !important;
+      gap: 16px !important;
+      padding: 22px 20px !important;
+      border-radius: 18px !important;
+      .hero-title {
+        font-size: 24px !important;
+        line-height: 1.3;
+        word-break: break-word;
+      }
+      .hero-sub {
+        font-size: 12.5px !important;
+        letter-spacing: 1px !important;
+        word-break: break-word;
+      }
+      .hero-badges {
+        margin-top: 4px !important;
+        max-width: 100%;
+      }
+      .hero-badge {
+        font-size: 11.5px !important;
+        padding: 5px 11px !important;
+      }
+      .hero-actions {
+        flex-wrap: wrap !important;
+        width: 100%;
+        .hero-link {
+          flex: 1 1 auto;
+          padding: 0 14px !important;
+          font-size: 13px !important;
+        }
+      }
+    }
+
+    /* 步骤条：只留圆点，均分 */
+    .div-steps {
+      width: 100% !important;
+      padding: 10px 8px !important;
+      gap: 4px !important;
+      .step-item {
+        padding: 8px 2px !important;
+        gap: 0 !important;
+      }
+      .step-text {
+        display: none !important;
+      }
+    }
+
+    /* 订阅胶囊卡：整块竖排 */
+    .sub-hero {
+      flex-direction: column !important;
+      gap: 14px;
+      width: 100% !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+      padding: 18px !important;
+    }
+    /* 上传区在窄屏占满且不溢出 */
+    .input-upload {
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    .sub-hero-body {
+      width: 100%;
+    }
+    .sub-hero-head {
+      flex-wrap: wrap !important;
+      gap: 6px 10px;
+    }
+    .sub-hero-desc {
+      flex: 1 1 100% !important;
+      white-space: normal !important;
+    }
+    .sub-input-wrap {
+      flex-wrap: wrap !important;
+      border-radius: 18px !important;
+      padding: 10px !important;
+    }
+    .sub-input-native {
+      flex: 1 1 100% !important;
+      height: 36px;
+    }
+    .sub-go {
+      width: 100% !important;
+      margin-top: 2px;
+    }
+    .sub-adv {
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 6px;
+    }
+
+    /* 表单行：标签改为顶部独占一行，控件占满宽度 */
+    .input-div {
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 8px !important;
+      .input-label {
+        flex: none !important;
+        width: auto !important;
+        padding: 0 !important;
+      }
+      .input-content {
+        width: 100% !important;
+      }
+    }
+    .input-checkbox {
+      grid-template-columns: 1fr 1fr !important;
+    }
+
+    /* 提示条 / 卡片 */
+    .hint-line,
+    .el-alert {
+      width: 100% !important;
+    }
+
+    /* 第2步标签墙：两列 */
+    .input-tag {
+      grid-template-columns: 1fr 1fr !important;
+    }
+
+    /* 第3步 JSON 双栏：改为上下堆叠 */
+    .json-row .el-col {
+      width: 100% !important;
+      flex: 0 0 100% !important;
+      max-width: 100% !important;
+      margin-bottom: 14px;
+    }
+    .jv-my-awesome-json-theme {
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    /* 规则集 / 策略概览 / 高级配置：两列改单列 */
+    .rule-grid,
+    .strategy-intro-groups,
+    .adv-grid {
+      grid-template-columns: 1fr !important;
+    }
+    .rule-target-row {
+      flex-wrap: wrap !important;
+      gap: 8px !important;
+      .rt-select {
+        width: 100% !important;
+      }
+    }
+    .adv-row {
+      flex-wrap: wrap !important;
+      gap: 10px !important;
+      > .el-input,
+      > .el-input-number,
+      > .el-select {
+        width: 100% !important;
+        flex: 1 1 100% !important;
+      }
+    }
+    .adv-field {
+      flex: 1 1 100% !important;
+    }
+
+    /* 策略组排序行：类型下拉与操作按钮换行 */
+    .order-row {
+      flex-wrap: wrap !important;
+      gap: 8px !important;
+      padding: 10px !important;
+      .order-name {
+        flex: 1 1 calc(100% - 90px);
+      }
+      .order-type {
+        width: 100% !important;
+        margin-left: 0 !important;
+      }
+      .order-ops {
+        margin-left: auto;
+      }
+    }
+    .removed-groups {
+      padding: 10px !important;
+    }
+
+    /* 自定义混合组：头部换行，成员选择器占满 */
+    .cg-head {
+      flex-wrap: wrap !important;
+      gap: 8px !important;
+      .cg-name {
+        flex: 1 1 calc(100% - 80px) !important;
+      }
+      .cg-type {
+        flex: 1 1 130px !important;
+        width: auto !important;
+      }
+    }
+    .cg-actions {
+      flex-wrap: wrap !important;
+      gap: 10px !important;
+    }
+
+    /* 节点过滤 / 规则补丁行 */
+    .script-row {
+      gap: 8px !important;
+      .script-mode {
+        flex: 1 1 100% !important;
+        width: 100% !important;
+      }
+      .script-kw {
+        flex: 1 1 100% !important;
+      }
+    }
+
+    /* 生成页操作按钮与代码面板 */
+    .code-actions {
+      flex-wrap: wrap !important;
+      justify-content: center !important;
+      gap: 10px !important;
+      .el-button {
+        flex: 1 1 auto;
+        min-width: 130px;
+        padding: 0 14px !important;
+        font-size: 13px !important;
+      }
+    }
+    .code-panel-head {
+      flex-wrap: wrap !important;
+      padding: 12px 14px !important;
+      .code-file {
+        margin-left: 6px !important;
+      }
+    }
+    .code-panel {
+      border-radius: 16px !important;
+    }
+    .input-button {
+      flex-wrap: wrap !important;
+      gap: 10px !important;
+      .el-button {
+        margin-left: 0 !important;
+      }
+    }
+  }
+
+  /* 弹窗：宽度贴近视口，内容可滚动 */
+  .el-overlay-dialog {
+    padding: 10px !important;
+  }
+  .el-dialog {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: auto !important;
+    border-radius: 14px !important;
+  }
+  .el-dialog__header {
+    padding: 16px 18px 12px !important;
+  }
+  .el-dialog__body {
+    padding: 12px 18px 20px !important;
+  }
+
+  .tutorial-body {
+    .tutorial-hero {
+      margin: -12px -18px 16px !important;
+      padding: 18px !important;
+    }
+    .tutorial-hero-title {
+      font-size: 19px !important;
+    }
+    .tutorial-steps,
+    .tutorial-foot-grid {
+      grid-template-columns: 1fr !important;
+      gap: 10px !important;
+    }
+    .tutorial-divider {
+      margin: 14px 0 0 !important;
+    }
+  }
+
+  .preview-dialog {
+    .preview-toolbar {
+      gap: 8px !important;
+    }
+    .pv-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 8px !important;
+    }
+    .pv-stat {
+      padding: 10px 6px !important;
+      b {
+        font-size: 16px !important;
+      }
+    }
+    .pv-body {
+      max-height: 52vh !important;
+    }
+    .pv-source-url {
+      flex: 1 1 100% !important;
+    }
+    .pv-advanced {
+      gap: 5px !important;
+    }
+  }
+}
+
+/* 超窄屏（手机竖屏）进一步收紧 */
+@media (max-width: 480px) {
+  html,
+  body,
+  #app {
+    font-size: 13px;
+  }
+  .container-content {
+    .page-hero {
+      padding: 18px 16px !important;
+      .hero-title {
+        font-size: 21px !important;
+      }
+    }
+    .input-checkbox {
+      grid-template-columns: 1fr !important;
+    }
+    .code-actions {
+      .el-button {
+        min-width: 100%;
+      }
+    }
+  }
+  .el-dialog__header,
+  .el-dialog__body {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
   }
 }
 </style>
