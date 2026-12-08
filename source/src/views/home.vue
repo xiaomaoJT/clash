@@ -2,7 +2,7 @@
   <div
     class="container-content"
     v-loading="loading"
-    element-loading-text="XiaoMao AI运算中..."
+    element-loading-text="正在处理配置，请稍候…"
     element-loading-background="rgba(13, 17, 28, 0.85)"
   >
     <div class="page-hero">
@@ -10,7 +10,7 @@
         <div class="hero-title">⚡ XiaoMao Clash Config</div>
         <div class="hero-sub">机场订阅解析 · 策略组自动生成 · 完全离线无泄漏</div>
         <div class="hero-badges">
-          <span class="hero-badge">XMC@4.14</span>
+          <span class="hero-badge">XMC@4.15</span>
           <span class="hero-badge">订阅为底稿</span>
           <span class="hero-badge">Clash / FLClash 双格式</span>
         </div>
@@ -169,6 +169,7 @@
             <span class="input-label">上传配置</span>
             <el-upload
               class="input-content input-upload"
+              :class="{ 'is-uploading': uploadLoading }"
               action=""
               :on-change="handleUpload"
               :show-file-list="true"
@@ -177,13 +178,21 @@
               :auto-upload="false"
               drag
             >
-              <Upload class="el-icon-upload"></Upload>
-              <div class="el-upload__text">
-                将文件拖到此处
-                <br />
-                或
-                <em>点击上传</em>
-              </div>
+              <template v-if="uploadLoading">
+                <div class="upload-loading">
+                  <span class="upload-spinner"></span>
+                  正在读取配置文件…
+                </div>
+              </template>
+              <template v-else>
+                <Upload class="el-icon-upload"></Upload>
+                <div class="el-upload__text">
+                  将文件拖到此处
+                  <br />
+                  或
+                  <em>点击上传</em>
+                </div>
+              </template>
               <template #tip>
                 <div class="el-upload__tip">
                   只支持上传 .yaml、.yam 文件，支持多份配置合并
@@ -194,7 +203,7 @@
           <div class="input-div">
             <span class="input-label">源代码模式</span>
             <el-slider
-              class="input-content"
+              class="input-content mode-slider"
               v-model="sliderValue"
               :show-tooltip="false"
               :min="99"
@@ -232,7 +241,13 @@
             <el-button type="primary" size="small" @click="goBack">
               重新开始
             </el-button>
-            <el-button type="primary" size="small" @click="conVerCode">
+            <el-button
+              type="primary"
+              size="small"
+              :loading="parseLoading"
+              :disabled="parseLoading"
+              @click="conVerCode"
+            >
               下一步：转换处理
             </el-button>
           </div>
@@ -795,8 +810,13 @@
               <span class="input-label">策略组顺序</span>
               <div class="input-content group-order">
                 <div class="order-tip">
-                  按住左侧手柄拖动排序，列表顺序即客户端中的显示顺序；拖到上下边缘会自动滚动。
-                  <b>url-test（自动测速）</b>可在带 <code>U.</code> 的地区组/功能组与自定义组中切换；顶层分流组固定为手动选择。
+                  <span class="order-tip-full">
+                    按住左侧手柄拖动排序，列表顺序即客户端中的显示顺序；拖到上下边缘会自动滚动。
+                    <b>url-test（自动测速）</b>可在带 <code>U.</code> 的地区组/功能组与自定义组中切换；顶层分流组固定为手动选择。
+                  </span>
+                  <span class="order-tip-short">
+                    拖动左侧手柄调整顺序；带 <code>U.</code> 的组可切换自动测速。
+                  </span>
                 </div>
                 <div
                   class="order-list"
@@ -1195,7 +1215,10 @@
             <el-col :span="24">
               <div class="code-actions">
                 <el-button @click="activeStep--">← 上一步</el-button>
-                <el-button @click="previewDialogVisible = true">
+                <el-button
+                  class="copy btn-preview"
+                  @click="previewDialogVisible = true"
+                >
                   👁 预览配置
                 </el-button>
                 <el-button @click="createCLash">⇄ 重选书写格式</el-button>
@@ -1603,6 +1626,7 @@ import {
   FUNCTION_GROUPS,
   PURPOSE_GROUPS,
   EXTRA_STRATEGIES,
+  STRATEGY_ORDER,
   extraGroupName,
   INFO_NODE_RE,
   buildBaseConfig,
@@ -1623,8 +1647,6 @@ import {
 import { dumpByFormat } from "./yamlJs/dumpModel";
 // XMC@4.12 GitHub / Google 分流组默认进入「已移除」区（规则集也已默认不勾选），需要时可点击恢复
 const DEFAULT_REMOVED_GROUPS = ["🦉S.GitHub服务", "🌈S.谷歌服务"];
-// XMC@4.13 地区组默认排序：香港、日本置顶，其余保持订阅中的原有顺序
-const PINNED_REGION_STRATEGIES = ["香港策略", "日本策略"];
 export default {
   name: "Home",
   components: {
@@ -1646,6 +1668,9 @@ export default {
       // 在线更新模式使用的订阅地址（解析时留存，可手动覆盖）
       keptSubUrl: "",
       subLoading: false,
+      // 文件上传读取 / 转换解析的 loading 反馈
+      uploadLoading: false,
+      parseLoading: false,
       subProxyPrefix: "",
       subError: "",
       showSubAdv: false,
@@ -1698,7 +1723,7 @@ export default {
       // 第五步配置预览
       previewDialogVisible: false,
       previewTab: "generated",
-      jsonPanelOpen: true,
+      jsonPanelOpen: false,
       activeStep: 0,
       maxStep: 0,
       stepList: [
@@ -1723,21 +1748,8 @@ export default {
       kr_node: [],
       cn_node: [],
       other_node: [],
-      proxyList: [
-        "香港策略",
-        "台湾策略",
-        "新加坡策略",
-        "美国策略",
-        "日本策略",
-        "英国策略",
-        "韩国策略",
-        "大陆策略",
-        "其他策略",
-        // 功能型策略组
-        ...FUNCTION_GROUPS.map((g) => g.strategy),
-        // 特殊用途策略组
-        ...PURPOSE_GROUPS.map((g) => g.strategy),
-      ],
+      // XMC@4.15 策略展示顺序：故障转移 / 负载均衡 → 地区 → 用途
+      proxyList: [...STRATEGY_ORDER],
       checkProxyList: [
         "香港策略",
         "台湾策略",
@@ -1876,9 +1888,21 @@ export default {
       return opts;
     });
     let handleUpload = async (file) => {
-      // console.log(file, await readYamlFile(file.raw));
-      resourceList.push(await readYamlFile(file.raw));
-      data.resourceValue = JSON.stringify(resourceList);
+      // XMC@4.15 上传即给出读取反馈，多份文件逐份解析
+      data.uploadLoading = true;
+      try {
+        const text = await readYamlFile(file.raw);
+        resourceList.push(text);
+        data.resourceValue = JSON.stringify(resourceList);
+      } catch (e) {
+        ElNotification({
+          title: "读取失败",
+          message: e.message || String(e),
+          type: "error",
+        });
+      } finally {
+        data.uploadLoading = false;
+      }
     };
 
     /* ===================== 订阅链接直接解析 ===================== */
@@ -1975,7 +1999,7 @@ export default {
         data.keptSubUrl = url;
         dataModel.sliderValue = 100;
         resourceList = [];
-        conVerCode();
+        await conVerCode();
       } catch (e) {
         data.subError = e.message || String(e);
         ElNotification({
@@ -2592,7 +2616,11 @@ export default {
 
     //转换按钮 转换为json
     let converObj = {};
-    let conVerCode = () => {
+    let conVerCode = async () => {
+      // XMC@4.15 先把 loading 渲染出来，再执行同步的 YAML 解析（大配置也不会“卡住无反馈”）
+      dataModel.loading = true;
+      data.parseLoading = true;
+      await new Promise((resolve) => setTimeout(resolve, 60));
       if (dataModel.sliderValue == 100) {
         resourceList = [];
         resourceList.push(JSON.parse(JSON.stringify(data.resourceValue)));
@@ -2641,16 +2669,13 @@ export default {
 
           dataModel.nodeList = arrTem;
 
-          dataModel.loading = true;
-          setTimeout(() => {
-            dataModel.loading = false;
-            dataModel.activeStep = 1;
-            ElNotification({
-              title: "成功",
-              message: "转换成功",
-              type: "success",
-            });
-          }, 500);
+          await new Promise((resolve) => setTimeout(resolve, 320));
+          dataModel.activeStep = 1;
+          ElNotification({
+            title: "成功",
+            message: "转换成功",
+            type: "success",
+          });
         } else {
           ElNotification({
             title: "错误",
@@ -2665,6 +2690,9 @@ export default {
           message: "转换失败，请检查格式！",
           type: "error",
         });
+      } finally {
+        dataModel.loading = false;
+        data.parseLoading = false;
       }
     };
 
@@ -2757,27 +2785,16 @@ export default {
           "🎲S.手动选择",
           "🏳️‍🌈U.全部节点",
         ];
-        const allRegionGroupNames = dataModel.finishProxyList
-          .map((el) => {
-            const def = REGION_DEFS.find((r) => r.strategy === el);
-            return def ? def.flag + "U." + el : null;
-          })
-          .filter(Boolean);
-        // XMC@4.13 香港、日本置顶，其余按订阅原顺序摆放
-        const regionGroupNames = [
-          ...PINNED_REGION_STRATEGIES.map((s) => {
-            const def = REGION_DEFS.find((r) => r.strategy === s);
-            return def ? def.flag + "U." + s : null;
-          }).filter((n) => n && allRegionGroupNames.indexOf(n) !== -1),
-          ...allRegionGroupNames.filter(
-            (n) => !PINNED_REGION_STRATEGIES.some((s) => n.endsWith("U." + s))
-          ),
-        ];
-        const extraGroupNames = dataModel.finishProxyList
-          .filter((el) => EXTRA_STRATEGIES.indexOf(el) !== -1)
-          .map((el) => {
+        // XMC@4.15 所有可选策略组统一按 STRATEGY_ORDER 排序：
+        // 故障转移 / 负载均衡 → 香港/日本/台湾/新加坡/美国/英国/韩国/大陆/其他
+        // → 下载加速 / 流媒体 / AI服务 / 电报 / 游戏
+        const strategyGroupNames = STRATEGY_ORDER
+          .filter((s) => dataModel.finishProxyList.includes(s))
+          .map((s) => {
+            const regionDef = REGION_DEFS.find((r) => r.strategy === s);
+            if (regionDef) return regionDef.flag + "U." + s;
             const def = [...FUNCTION_GROUPS, ...PURPOSE_GROUPS].find(
-              (g) => g.strategy === el
+              (g) => g.strategy === s
             );
             return def ? extraGroupName(def) : null;
           })
@@ -2786,8 +2803,7 @@ export default {
         dataModel.removedGroups = [...DEFAULT_REMOVED_GROUPS];
         dataModel.groupOrder = [
           ...dataModel.MaoProxyList,
-          ...regionGroupNames,
-          ...extraGroupNames,
+          ...strategyGroupNames,
           // 自定义混合策略组也纳入排序（返回上一步重进时不再丢失）
           ...dataModel.customGroups
             .map((g) => (g.name || "").trim())
@@ -3751,6 +3767,25 @@ export default {
         .el-upload__tip {
           text-align: center;
         }
+        .upload-loading {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          min-height: 120px;
+          color: #64748b;
+          font-size: 13px;
+          font-weight: 600;
+        }
+        .upload-spinner {
+          width: 30px;
+          height: 30px;
+          border: 3px solid #e0e7ff;
+          border-top-color: #4f46e5;
+          border-radius: 50%;
+          animation: xmc-spin 0.75s linear infinite;
+        }
       }
 
       .input-checkbox {
@@ -4234,6 +4269,9 @@ export default {
     font-size: 13px;
     color: #94a3b8;
     line-height: 1.6;
+    .order-tip-short {
+      display: none;
+    }
   }
   .order-list {
     display: flex;
@@ -4465,9 +4503,13 @@ export default {
 .container-content .chip-tools {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 10px;
+  .el-button + .el-button {
+    margin-left: 0;
+  }
   .chip-hint {
+    margin-left: 4px;
     color: #94a3b8;
     font-size: 12px;
   }
@@ -4981,6 +5023,15 @@ export default {
 }
 
 /* 工具小按钮 */
+.container-content .chip-tools {
+  gap: 8px;
+  .el-button + .el-button {
+    margin-left: 0;
+  }
+  .chip-hint {
+    margin-left: 4px;
+  }
+}
 .container-content .chip-tools .el-button {
   height: 34px;
   padding: 0 16px;
@@ -5037,6 +5088,17 @@ export default {
       border: none;
       background: linear-gradient(135deg, #f59e0b, #f97316);
       box-shadow: 0 20px 36px -22px rgba(245, 158, 11, 0.95);
+      &:hover {
+        color: #fff;
+        transform: translateY(-2px);
+      }
+    }
+    /* 预览与复制 / 下载同级：同为实心渐变主按钮 */
+    &.btn-preview {
+      color: #fff;
+      border: none;
+      background: linear-gradient(135deg, #0ea5e9, #4f46e5);
+      box-shadow: 0 20px 36px -20px rgba(14, 165, 233, 0.95);
       &:hover {
         color: #fff;
         transform: translateY(-2px);
@@ -6846,6 +6908,145 @@ export default {
   .el-dialog__body {
     padding-left: 12px !important;
     padding-right: 12px !important;
+  }
+}
+
+/* ===================================================================
+   XMC@4.15 移动端二次适配
+   修复竖条压字；策略组排序卡片改为紧凑两行；卡片和说明更贴合窄屏
+   =================================================================== */
+@media (max-width: 900px) {
+  .container-content {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+
+    .input-div {
+      margin: 14px auto !important;
+      gap: 9px !important;
+      /* 竖条改为行内元素，不再绝对定位压住标题首字 */
+      > .input-label {
+        display: inline-flex !important;
+        align-items: center;
+        align-self: flex-start;
+        width: auto !important;
+        padding: 0 !important;
+        font-size: 14.5px;
+        line-height: 1.5;
+        &::before {
+          position: static !important;
+          display: inline-block;
+          flex: none;
+          width: 3px;
+          height: 15px;
+          margin-right: 9px;
+          border-radius: 2px;
+        }
+      }
+    }
+    /* 源代码模式：窄屏收窄滑杆，避免一条长线贯穿整屏 */
+    .mode-slider {
+      width: min(180px, 100%) !important;
+      max-width: 180px !important;
+      padding-right: 6px;
+    }
+
+    .el-card {
+      border-radius: 14px !important;
+      padding: 10px !important;
+      box-shadow: 0 10px 26px -22px rgba(15, 23, 42, 0.6);
+      &:hover {
+        transform: none !important;
+      }
+    }
+    .card-block {
+      margin-top: 12px !important;
+    }
+
+    .chip-tools {
+      flex-wrap: wrap;
+      gap: 8px !important;
+      .chip-hint {
+        flex: 1 1 100%;
+        margin-left: 0 !important;
+        line-height: 1.5;
+      }
+    }
+
+    /* 策略组顺序：手柄 / 序号 / 名称 / 移除 一行，类型下拉独占一行 */
+    .group-order {
+      gap: 10px;
+      .order-tip {
+        padding: 9px 11px;
+        border: 1px solid #e6ecff;
+        border-radius: 10px;
+        background: #f6f9ff;
+        font-size: 12px;
+        line-height: 1.55;
+        .order-tip-full {
+          display: none;
+        }
+        .order-tip-short {
+          display: inline;
+        }
+      }
+      .order-list {
+        gap: 7px;
+        max-height: 420px;
+        padding: 0;
+      }
+      .order-row {
+        display: grid !important;
+        grid-template-columns: 14px 26px minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
+        align-items: center;
+        column-gap: 8px;
+        row-gap: 7px;
+        padding: 9px 10px !important;
+        border-radius: 11px;
+        background: #fff;
+        &:hover {
+          transform: none !important;
+        }
+        .order-handle {
+          grid-column: 1;
+          grid-row: 1;
+          width: 12px;
+        }
+        .order-index {
+          grid-column: 2;
+          grid-row: 1;
+          width: 24px;
+          height: 24px;
+          line-height: 24px;
+        }
+        .order-name {
+          grid-column: 3;
+          grid-row: 1;
+          min-width: 0;
+          font-size: 13.5px;
+        }
+        .order-type {
+          grid-column: 2 / -1;
+          grid-row: 2;
+          width: 100% !important;
+          margin-left: 0 !important;
+        }
+        .order-ops {
+          grid-column: 4;
+          grid-row: 1;
+          margin-left: 0 !important;
+        }
+        .order-del {
+          padding: 3px 9px;
+          font-size: 11.5px;
+        }
+      }
+      .removed-groups {
+        margin-top: 4px;
+        padding: 9px 10px !important;
+        border-radius: 10px;
+      }
+    }
   }
 }
 </style>

@@ -184,6 +184,22 @@ export const PURPOSE_GROUPS = [
   { key: "game", strategy: "游戏", flag: "🎮", hint: "游戏加速" },
 ];
 
+// ===== 页面展示 / 默认排序统一采用这份顺序 =====
+// XMC@4.15：功能组 → 地区组 → 用途组；与订阅里节点的实际先后无关
+export const STRATEGY_ORDER = [
+  ...FUNCTION_GROUPS.map((g) => g.strategy),
+  "香港策略",
+  "日本策略",
+  "台湾策略",
+  "新加坡策略",
+  "美国策略",
+  "英国策略",
+  "韩国策略",
+  "大陆策略",
+  "其他策略",
+  ...["下载加速", "流媒体", "AI服务", "电报", "游戏"],
+];
+
 // 策略组标准命名：flag + tag + "." + 名称
 export const extraGroupName = (def) => `${def.flag}${def.tag || "S"}.${def.strategy}`;
 

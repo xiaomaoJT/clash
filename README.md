@@ -12,7 +12,7 @@
 
 XiaoMao_Clash 自定义配置生成器。
 
-**当前版本：XMC@4.14 · 移动端适配版** · 更新于 2026 年 12 月 08 日
+**当前版本：XMC@4.15 · 交互优化版** · 更新于 2026 年 12 月 08 日
 
 ![XMC 更新概览与功能全景](./docs/update-overview.png)
 
@@ -113,7 +113,7 @@ wrangler deploy
 
 XiaoMao_Clash custom config generator.
 
-**Current version: XMC@4.14 · Mobile-Ready Edition** · Updated 2026-12-08
+**Current version: XMC@4.15 · Interaction Refined Edition** · Updated 2026-12-08
 
 ![XMC update overview](./docs/update-overview.png)
 
