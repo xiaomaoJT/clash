@@ -567,7 +567,10 @@ export const completeGlobalGroup = (groups, opts = {}) => {
 export const buildProxyProviders = (subUrl, opts = {}) => {
   if (!subUrl) return {};
   const {
-    userAgent = "clash-verge/v1.7.7",
+    // XMC@4.15 默认留空：让客户端用自身 UA 拉取订阅。
+    // 机场常按 UA 区分下发内容，写死 clash-verge UA 会让 FLClash 拉到
+    // 另一套节点参数，表现为「原订阅能用、provider 节点全挂」。
+    userAgent = "",
     interval = 3600,
     healthUrl = "http://captive.apple.com/",
     healthInterval = 600,
@@ -575,6 +578,9 @@ export const buildProxyProviders = (subUrl, opts = {}) => {
     nodeReplace = "",
     addFlag = true,
   } = opts;
+  // UA 为空时完全不输出 header 段（用客户端默认 UA）；非空时才写。
+  // 值用字符串数组，兼容要求 []string 的 Mihomo / FLClash 内核。
+  const uaHeader = userAgent ? { header: { "User-Agent": [userAgent] } } : {};
   const providers = {};
   const makeOverride = (flag) => {
     const ov = {};
@@ -596,8 +602,7 @@ export const buildProxyProviders = (subUrl, opts = {}) => {
       url: subUrl,
       path: `./providers/${def.key}.yaml`,
       interval,
-      // Mihomo / FLClash 要求 header 值为字符串数组（Go: []string），标量会报 "is not a slice"
-      header: { "User-Agent": [userAgent] },
+      ...uaHeader,
       "exclude-filter": def.exclude,
       "health-check": {
         enable: true,
@@ -614,7 +619,7 @@ export const buildProxyProviders = (subUrl, opts = {}) => {
     url: subUrl,
     path: "./providers/all.yaml",
     interval,
-    header: { "User-Agent": [userAgent] },
+    ...uaHeader,
     "exclude-filter":
       "(剩余|流量|套餐|到期|重置|过期|线路|Bandwidth|Expire|Traffic)",
     "health-check": {

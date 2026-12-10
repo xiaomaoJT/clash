@@ -681,7 +681,7 @@
                   <div class="online-grid">
                     <div class="online-row">
                       <span class="online-label">User-Agent</span>
-                      <el-input v-model="providerUA" size="small" />
+                      <el-input v-model="providerUA" size="small" placeholder="留空＝用客户端自身 UA（推荐，兼容 FLClash）" />
                     </div>
                     <div class="online-row">
                       <span class="online-label">自动更新</span>
@@ -1772,7 +1772,8 @@ export default {
       // 生成模式：static 静态快照 / online 在线更新（proxy-providers）
       configMode: "static",
       // provider 参数（在线模式）
-      providerUA: "clash-verge/v1.7.7",
+      // XMC@4.15 默认留空：让客户端用自身 UA 拉订阅，避免机场按 UA 下发不同节点
+      providerUA: "",
       providerInterval: 3600,
       // 不自动更新：interval 置 0，订阅仅在客户端首次加载时拉取一次
       providerNoAuto: false,
